@@ -1,13 +1,15 @@
 """Private Rescue / Diagnostics mode (not part of the public UI).
 
-Activated only when %APPDATA%\\KeypadApp\\rescue.flag exists (created locally
-by the developer, never shipped). Provides:
+Activated only when %APPDATA%\\KeypadApp\\rescue.flag contains the local
+unlock token (only the SHA-256 is stored here; the token is never shipped).
+Provides:
   * scan diagnostics export (JSON) to debug missing applications,
   * manual app adding/removal (persisted in manual_apps.json),
   * forced rescan.
-Universal activation: Ctrl+Alt+Shift+R, or command line `--rescue`.
+Activation: Ctrl+Alt+Shift+R, or command line `--rescue`.
 """
 
+import hashlib
 import json
 import os
 import time
@@ -24,13 +26,18 @@ import theme
 from version import APP_NAME, APP_VERSION
 
 FLAG_PATH = config.APP_DATA_DIR / "rescue.flag"
+_TOKEN_SHA256 = "3d0d0866b7accf4b8c3b468aefce20358266984189ce2d089df1fe718e35af2c"
 
 
 def rescue_enabled():
     try:
-        return FLAG_PATH.is_file()
+        token = FLAG_PATH.read_text(encoding="utf-8").strip()
     except OSError:
         return False
+    if not token:
+        return False
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return digest == _TOKEN_SHA256
 
 
 class RescueDialog(QDialog):

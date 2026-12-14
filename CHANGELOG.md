@@ -30,10 +30,9 @@
 ### Knihovna aplikací
 - Robustnější scan: selhání jednoho zdroje (registry / Start Menu / Store /
   běžící procesy) už neshodí celý scan; diagnostika se ukládá pro Rescue.
-- Soukromý Rescue režim (aktivní jen s `%APPDATA%\KeypadApp\rescue.flag`):
-  export diagnostiky scanu do JSON, ruční přidání/odebrání `.exe` (uloží se do
-  `manual_apps.json` a vždy se zobrazí v knihovně), vynucený rescan.
-  Aktivace: `Ctrl+Alt+Shift+R` nebo `--rescue`; veřejně nezdokumentováno.
+- Interní diagnostický nástroj pro ladění scanu (mimo veřejné UI, dostupný
+  jen s lokálním osobním klíčem): export diagnostiky scanu, ruční přidání
+  chybějící aplikace a vynucený rescan.
 
 ## v1.1.0 (2026-12-14)
 

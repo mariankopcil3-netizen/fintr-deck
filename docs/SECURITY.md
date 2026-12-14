@@ -25,8 +25,8 @@ release artefakty.
 
 Každý build projde skriptem `tools/audit_bundle.py`, který kontroluje:
 
-- uživatelské soubory (`bindings.json`, `manual_apps.json`, `rescue.flag`,
-  `settings.json`, `.env`, diagnostické exporty, `.git`, `.venv`, `__pycache__`)
+- uživatelské soubory (`bindings.json`, `settings.json`, `.env`,
+  diagnostické exporty, lokální override soubory, `.git`, `.venv`, `__pycache__`)
   uvnitř ZIP/instalačního balíčku,
 - osobní identifikátory build počítače (uživatelské jméno, domovská cesta,
   `C:\Users\...` v našich souborech) – hledané řetězce se odvozují až za běhu
