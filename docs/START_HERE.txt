@@ -1,0 +1,45 @@
+FINTR DECK - QUICK START
+========================
+
+Co je v teto slozce
+-------------------
+  FintrDeck.exe            PC konzole (Windows 10/11 x64, prenosna - nic neinstaluje)
+  _internal\               knihovny a assety aplikace (nemenit)
+  firmware.bin             firmware pro ESP32 (PlatformIO export)
+  flash_firmware.bat       dvojklikem nahrajes firmware do ESP32 (potrebuje Python 3)
+  flash_firmware.ps1       to same z PowerShellu / s parametry
+  wiring.svg               zapojeni vsech pinu (ESP32, displej, matice, enkodery)
+
+1) Spust aplikaci
+-----------------
+Rozbal tuto slozku nekam, kam maji zapis (napr. C:\FintrDeck) a spust FintrDeck.exe.
+Bez pripojeneho hardware nabehne simulacni rezim a automaticky se spusti pruvodce.
+
+2) Nahraj firmware do ESP32
+---------------------------
+Pripoj ESP32 DevKit pres USB (kabel s daty, ne jen nabijeni).
+Dvojklikni na flash_firmware.bat - port se najde sam a esptool se pri potrebe doinstaluje
+(staci mit nainstakovany Python 3 z python.org, zaskrtnute "Add python.exe to PATH").
+
+Rucne (pokud mas esptool):
+  python -m esptool --chip esp32 --port COM7 --baud 460800 write_flash -z 0x1000 firmware.bin
+  (esptool v5+: misto write_flash pouzij write-flash)
+
+Pozn.: flashuje se na adresu 0x1000 (Arduino/PlatformIO bootloader + aplikace).
+
+3) Prvni pripojeni
+------------------
+1. Spust FintrDeck.exe - sam najde COM port (CP210x / CH340 / Espressif / FTDI) a spoji se (LIVE).
+2. V Nastaveni -> Kalibrace klaves projdi matici 4x3 (mapa se ulozi do NVS v ESP32).
+3. Pretahni aplikaci z knihovny na klavesu - binding se hned ulozi.
+4. E1 = systemova hlasitost, E2 = hlasitost aplikace / scroll / zoom / hotkey (Nastaveni).
+
+Reseni problemu
+---------------
+* Port se nenajde: zkontroluj USB kabel, ovladac CP210x/CH340; port lze vynutit: FintrDeck.exe --port COM7
+* Deska se neflashuje: pri startu drz tlacitko BOOT, zkus pomalejsi rychlost nebo jiny USB kabel
+* Aplikace negeneruje tapety do _internal: rozbal ji mimo Program Files
+* Konfigurace: bindings.json se vytvori vedle FintrDeck.exe pri prvnim spusteni
+* Vse offline / test bez HW: FintrDeck.exe --dry-run --demo
+
+Vice: https://github.com/mariankopcil3-netizen/fintr-deck

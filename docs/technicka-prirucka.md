@@ -1,7 +1,8 @@
 # FINTR DECK - technická příručka
 
-> Cesty odpovídají struktuře repozitáře po v1.0.0: PC aplikace je v `pc_app/`,
+> Cesty odpovídají struktuře repozitáře: PC aplikace je v `pc_app/`,
 > firmware ve `firmware/` (PlatformIO projekt - otevírej složku `firmware/`).
+> Aktuální verze firmwaru je **v4** (HUD s obloukovými gaugy E1/E2).
 ## 1. Co firmware dělá
 
 - 12 kláves (matice 3x4) -> vyšle `KEY:<znak>` a `MACRO:<akce>` podle aktivního profilu.
@@ -250,9 +251,9 @@ Prohoď `CLK` a `DT` v definicích `E1_*` / `E2_*` (nebo v `diagram.json`).
    ```powershell
    pio device monitor -b 115200
    ```
-6. Očekávané výstupy: `VER:3`, `Pins: ...`, `Matrix rows 15/2/19, cols 22/12/13/21`, `--- READY ---`.
+6. Očekávané výstupy: `VER:4`, `Pins: ...`, `Matrix 4 rows 15/2/19/21, 3 cols 22/12/13 | panel 284x76`, `--- READY ---`.
 7. Rychlá kontrola:
-   - `?` → `VER:3`
+   - `?` → `VER:4`
    - `K` → 3 skupiny po 4 bitech (0 = stisknutá klávesa)
    - `P:2` → `PROFILE:2:MEDIA`
    - v appce klikni na tapetu → v logu `WP:BEGIN/ACK/OK` (přenos ~5,5 s)
@@ -264,7 +265,7 @@ Prohoď `CLK` a `DT` v definicích `E1_*` / `E2_*` (nebo v `diagram.json`).
 ## 8. Časté problémy
 
 - **Po nahrání se displej nezměnil / klávesy spouští jinou akci** = na desce běží
-  starý firmware. Poznáš to podle banneru (`4x3 Keypad` = starý, `3x4` + `VER:3` = nový).
+  starý firmware. Poznáš to podle banneru (`4x3 scan matrix` + `VER:4` = aktuální).
   Zavři Fintr Deck (drží COM port) a nahraj znovu.
 - **Firmware se zasekne hned po banneru** = vnořené `tft.startWrite()/endWrite()`
   kolem `drawRGBBitmap()` zablokuje SPI transakci. Dirty rects se proto blittují
@@ -351,14 +352,13 @@ v `bindings.json`), pak auto-detekci podle VID/PID USB-serial čipu
 |--------|-------|
 | `main.py` | vstup, QApplication, tray ikona |
 | `window.py` | hlavní okno: connect bar, 3 profily, 3x4 grid editor, log |
-| `sim_panel.py` | simulace 12 tlačítek + 2 enkodérů (bez HW) |
 | `serial_link.py` | pyserial vlákno, auto-reconnect, tx/rx, auto-detekce portu |
 | `protocol.py` | parsování řádků protokolu + buildery příkazů |
 | `config.py` | load/save `bindings.json`, defaulty, summary |
 | `actions.py` | akční engine (ctypes user32): app launch/focus, hotkey, media, text |
 | `audio.py` | Windows Core Audio (pycaw): master + per-app hlasitost/mute |
 | `design_frame.py` | statický design displeje 284×76 (tapeta + chrome) → RGB565 pro `W:` |
-| `tour.py` | interaktivní průvodce: spotlight overlay + karta, 6 kroků |
+| `tour.py` | interaktivní průvodce: spotlight overlay + karta, 9 kroků |
 | `bindings.json` | konfigurace bindings (vytvoří se automaticky) |
 
 Princip: **firmware posílá eventy (`KEY:`, `ENC:`), PC aplikace vlastní bindingy**

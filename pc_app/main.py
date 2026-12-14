@@ -19,7 +19,7 @@ import theme
 
 ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "assets", "app_icon.ico")
-APP_MODEL_ID = "FiinTr.FintrDeck"
+APP_MODEL_ID = "Fintr.StreamDeck.Console.1"
 
 
 def _app_icon():

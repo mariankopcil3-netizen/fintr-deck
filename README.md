@@ -6,12 +6,28 @@ tmavým designem. Klávesy se přemapovávají v aplikaci tažením — bez
 přeflashování firmwaru.
 
 **Firmware** jede na ESP32 (Arduino / PlatformIO), **konzole** je napsaná v
-Pythonu (PySide6). Hloubka displeje, tapety a telemetrie se přenáší po USB.
-
-> 💡 *Demo video (průvodce aplikací + reálné ovládání) přidám do
-> `docs/demo.mp4` — dokud chybí, mrkni na screenshoty níže.*
+Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
 
 ![Fintr Deck — PC konzole](docs/images/app-main.png)
+
+## Rychlý start (jen stáhnout a spustit)
+
+1. **Stáhni** [nejnovější release](../../releases/latest) → `FintrDeck.zip`
+   (Windows 10/11 x64, přenosná složka — nic se neinstaluje).
+2. **Rozbal** a spusť `FintrDeck.exe`. Bez hardware naskočí simulace a sám se
+   spustí interaktivní průvodce.
+3. **Nahraj firmware** (jen při prvním zapojení desky): připoj ESP32 přes USB
+   a dvojklikni na `flash_firmware.bat` (port najde sám, chybí-li esptool,
+   doinstaluje ho; stačí Python 3). Firmware jde i ručně:
+   ```powershell
+   python -m esptool --chip esp32 --port COM7 --baud 460800 write_flash -z 0x1000 firmware.bin
+   ```
+4. **Připoj a binduj**: konzole sama najde COM port (`LIVE`), v
+   **Nastavení → Kalibrace kláves** projdi matici 4×3 a přetáhni aplikace
+   z knihovny na klávesy.
+
+Podrobný postup a řešení potíží je v [`docs/START_HERE.txt`](docs/START_HERE.txt)
+(stejný soubor je i v release zipu).
 
 Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nastavení):
 
@@ -26,18 +42,22 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 - **Hotkey Recorder** — klikni a nahravej klávesovou zkratku
 - **Mediální klávesy** — play/stop/next/prev/volume/mute
 - **3 profily** (EDIT / MEDIA / CODE) — přepínání z aplikace; stisk klávesy se
-  v konzoli rozsvítí s 2s plynulým fade-outem
+  v konzoli rozsvítí s plynulým fade-outem
 - **Kalibrace matice** — vestavěný průvodce naučí firmware fyzické rozložení
   tlačítek (mapa se ukládá do NVS v ESP32)
 
 ### Širokoúhlý 2.25" IPS displej ST7789 (284×76 px)
 - **Živá telemetrie CPU / GPU / RAM** (1 Hz) — NVIDIA přes NVML, AMD a iGPU
   přes Windows PDH, bez práv správce
-- Indikátory enkodérů (oblouky + %), aktivní profil, stav připojení
-- **Vlastní tapety** — obrázek se v PC vyřeže na 284×76, převede do RGB565
-  a pošle do framebufferu přes USB (ACK řízený přenos bloků)
-- přenáší se i celý design frame (tapeta + chrome) → firmware kreslí jen
-  dynamické hodnoty, žádné blikání
+- **HUD firmware v4** — obloukové gaugy E1/E2 vlevo a vpravo, tři sloupce
+  telemetrie uprostřed, aktivní profil a stav připojení; kreslí se jen
+  dynamické hodnoty přes dirty rects, takže displej nebliká
+- **Tapety** — 3 dynamické (Sunrise / Fade / Dual Glow) se přepočítávají
+  podle akcentu motivu, 7 pixel-art presetů (Forest, Plains, Space,
+  Amethyst Cave, Sunset Mesa, Deep Ocean, Night City) a vlastní obrázky
+  (284×76, RGB565, TFT boost pro čitelnost na reálném panelu)
+- přenáší se celý design frame (tapeta + statická grafika) → firmware kreslí
+  jen měnící se hodnoty
 
 ### 2× rotační enkodér EC11
 - **E1** — nativní ovládání systémové hlasitosti Windows + mute stiskem
@@ -47,7 +67,7 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 
 ### PC konzole (Fintr Deck)
 - tmavý design s přizpůsobitelným barevným motivem (presety + vlastní barva,
-  accent se promítne i na displej zařízení)
+  akcent se promítne i na displej zařízení)
 - **interaktivní průvodce** (Product Tour) — po každé funkci, včetně mini
   průvodce přímo v Nastavení; lze kdykoliv spustit znovu
 - režim simulace (klikací klávesy + enkodéry bez HW), sériový terminál,
@@ -57,7 +77,7 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 
 - 3D tištěné šasi (PLA/PETG), **kouřový plexi/akrylátový horní kryt**
 - zadní **výklopné nožičky** se zacvakávacím pantem (printed-in-place)
-- modely a doporučené nastavení tisku:
+- parametry, rozměrový přehled a skript pro Fusion 360:
   [hardware/3d_model_fusion360/](hardware/3d_model_fusion360/README.md)
 
 ## Seznam součástek (BOM)
@@ -70,9 +90,11 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 | Mechanické spínače (MX kompatibilní) | 12 |
 | Keycaps 1u | 12 |
 | 3D tištěné šasi + kouřový akrylát 3 mm | 1 |
-| M2.5/M3 šrouby, zapojovací vodiče, nepajivé pole (nebo PCB) | dle potřeby |
+| M2.5/M3 šrouby, zapojovací vodiče, nepájivé pole (nebo PCB) | dle potřeby |
 
 ## Zapojení GPIO (ESP32 DevKit v1)
+
+Schéma: [docs/wiring.svg](docs/wiring.svg)
 
 | Funkce | GPIO | Poznámka |
 |--------|------|----------|
@@ -82,21 +104,46 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 | ST7789 DC | 16 | |
 | ST7789 RST | 4 | |
 | ST7789 BLK (podsvícení) | 17 | aktivní LOW |
-| Matice — řádky | 15, **2**, 19, 21 | GPIO2 = output (onboard LED zůstává nízko) |
-| Matice — sloupce | 22, **12**, 13 | internal pull-up |
+| Matice — řádky | 15, **2**, 19, 21 | výstupy (onboard LED na GPIO2 zůstává nízko) |
+| Matice — sloupce | 22, **12**, 13 | vstupy s internal pull-up |
 | Enkodér E1 — CLK / DT / SW | 32 / 33 / 25 | master volume |
 | Enkodér E2 — CLK / DT / SW | 26 / 27 / 14 | konfigurovatelný |
+
+Displej napájej z **3V3** (ne 5 V). Všechny piny jedou na 3,3 V logice.
 
 > ⚠️ GPIO12 je strapping pin (MTDI). S pull-upem na bootu může deska nastavit
 > flash napětí na 1,8 V. Na testované sestavě to funguje, ale pokud se deska
 > nespustí, zkus GPIO12 přehodit (kalibrace matice si s přesunem poradí).
 
-## Zprovoznění krok za krokem
+## Build ze zdrojů
 
-### Krok 1 — firmware do ESP32
+### PC konzole
 
-Otevři ve VS Code složku [`firmware/`](firmware/) (PlatformIO projekt)
-nebo z příkazové řádky:
+Na Windows stačí dvojkliknout / spustit `setup.ps1` — vytvoří `.venv`,
+nainstaluje závislosti a spustí aplikaci:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup.ps1
+```
+
+Nebo ručně:
+
+```powershell
+python -m pip install -r pc_app/requirements.txt
+python pc_app/main.py               # auto-detekce portu + auto-connect
+python pc_app/main.py --dry-run     # jen logovat akce
+```
+
+Release balíček (exe + firmware + flasher + quick start) postavíš:
+
+```powershell
+python pc_app/build_release.py      # -> dist/FintrDeck.zip
+```
+
+### Firmware
+
+Otevři ve VS Code složku [`firmware/`](firmware/) (PlatformIO projekt) nebo
+z příkazové řádky:
 
 ```powershell
 cd firmware
@@ -105,30 +152,13 @@ pio run -t upload       # flash (přes USB)
 pio device monitor -b 115200
 ```
 
-Předkompilovaný `firmware.bin` je k dispozici v GitHub Releases
-(export: `powershell -ExecutionPolicy Bypass -File firmware/export_firmware.ps1`).
-
-### Krok 2 — PC konzole
+Export firmwaru do `firmware/release/` (s MD5 a volitelným uploadem):
 
 ```powershell
-python -m pip install -r pc_app/requirements.txt
-python pc_app/main.py               # auto-detekce portu + auto-connect
-python pc_app/main.py --dry-run     # jen logovat akce
+powershell -ExecutionPolicy Bypass -File firmware/export_firmware.ps1
 ```
 
-Release s hotovou binárkou `FintrDeck.exe` najdeš v GitHub Releases
-(build: `python pc_app/build_release.py`).
-
-### Krok 3 — první připojení
-
-1. Spusť konzoli — auto-detekce najde ESP32 (CP210x/CH340/FTDI), stav vpravo
-   nahoře ukáže `COMx · 115200` a `LIVE`.
-2. Při prvním spuštění se spustí **interaktivní průvodce** (znovu v
-   Nastavení → „Spustit průvodce aplikací").
-3. Přetáhni aplikaci z knihovny na klávesu — binding se uloží. Pro matici
-   použij **Nastavení → Kalibrace kláves**.
-
-## Simulace ve Wokwi
+### Simulace ve Wokwi
 
 Projekt obsahuje vlastní Wokwi čip emulující ST7789 76×284 (SPI, RGB565,
 MADCTL), takže displej i firmware lze vyvíjet bez reálného panelu:
@@ -141,8 +171,12 @@ Detaily: [docs/technicka-prirucka.md](docs/technicka-prirucka.md).
 ## Struktura repozitáře
 
 ```
+setup.ps1                     one-click setup ze zdrojů (.venv + deps + run)
 pc_app/                       PC konzole (Python + PySide6)
-  build_release.py            PyInstaller build → FintrDeck.exe
+  main.py                     vstupní bod
+  build_release.py            PyInstaller build → dist/FintrDeck.zip
+  flash_firmware.ps1/.bat     flasher firmwaru (auto port, doplní esptool)
+  generate_wallpapers.py      generátor 7 pixel-art tapet
   bindings.example.json       výchozí bindingy
 firmware/                     PlatformIO projekt (ESP32)
   src/main.cpp                firmware (matice, enkodéry, ST7789, protokol)
@@ -150,9 +184,9 @@ firmware/                     PlatformIO projekt (ESP32)
   diagram.json, wokwi.toml    Wokwi simulace
   export_firmware.ps1         export firmware.bin pro release
 hardware/
-  3d_model_fusion360/         Fusion 360 šasi + nastavení tisku
+  3d_model_fusion360/         Fusion 360 skript + rozměry + nastavení tisku
   pcb/                        KiCad interface deska (připravuje se)
-docs/                         technická příručka, screenshoty, video
+docs/                         technická příručka, quick start, schéma zapojení, screenshoty
 tools/                        pomůcky (generování ikony, testy enkodérů)
 ```
 
@@ -160,6 +194,8 @@ tools/                        pomůcky (generování ikony, testy enkodérů)
 
 `pc_app/bindings.json` si aplikace vytvoří sama (viz
 [bindings.example.json](pc_app/bindings.example.json)); do repa nepatří.
+Stejně tak se generují dynamické tapety a cache do
+`%APPDATA%\KeypadApp\wallpapers`.
 
 ## Licence
 

@@ -613,6 +613,7 @@ class MainWindow(QMainWindow):
         self.current_port = ""
         self.current_baud = int(self.cfg.get("baud", config.DEFAULT_BAUD))
         self._ctx = ActionContext(self)
+        self._audio_snapshot = None
 
         self.bridge = Bridge()
         self.bridge.line.connect(self.on_device_line)
@@ -765,7 +766,8 @@ class MainWindow(QMainWindow):
         # Encoders row at bottom – 50 % / 50 % across full width
         encoders = QHBoxLayout()
         encoders.setSpacing(10)
-        self.enc1_widget = EncoderCard(1, "E1 • master")
+        self.enc1_widget = EncoderCard(1, "E1 • master",
+                                       subtitle="Syst\u00e9mov\u00fd zvuk")
         self.enc2_widget = EncoderCard(2, "E2 • aplikace",
                                        tabs=["Ovl\u00e1d\u00e1n\u00ed",
                                              "Nastaven\u00ed"],
@@ -788,6 +790,7 @@ class MainWindow(QMainWindow):
         # Page 2 – wallpaper gallery
         self.wallpaper_panel = WallpaperPanel()
         self.wallpaper_panel.applied.connect(self._apply_wallpaper)
+        self.wallpaper_panel.deleted.connect(self._on_wallpaper_deleted)
         self.left_stack.addWidget(self.wallpaper_panel)
 
         layout.addWidget(self.left_stack, 1)
@@ -823,15 +826,14 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ wallpapers
     def _restore_wallpaper(self):
         self._wallpaper_path = None
+        wallpapers.ensure_builtins()          # dynamic set + custom migration
         selected = ((self.cfg.get("wallpaper") or {}).get("selected") or "")
-        if not selected:
-            return
-        for folder in (wallpapers.BUILTIN_DIR, wallpapers.CUSTOM_DIR):
-            path = folder / ("%s.png" % selected)
-            if path.exists():
-                self._wallpaper_path = path
-                self.display_preview.set_wallpaper(QPixmap(str(path)))
-                return
+        path = wallpapers.find_path(selected)
+        if path is None:                      # no selection / removed id
+            path = wallpapers.find_path("sunrise")
+        if path is not None:
+            self._wallpaper_path = path
+            self.display_preview.set_wallpaper(QPixmap(str(path)))
 
     def _design_raw(self):
         """Static design frame (wallpaper + chrome) rendered by the PC app."""
@@ -853,6 +855,22 @@ class MainWindow(QMainWindow):
                  % (entry.get("id"), len(frame or raw)))
         if frame:
             self._send_wallpaper(frame)
+
+    def _on_wallpaper_deleted(self, entry_id):
+        """Active custom wallpaper deleted -> fall back to Sunrise."""
+        selected = (self.cfg.get("wallpaper") or {}).get("selected")
+        if selected != entry_id:
+            return
+        path = wallpapers.find_path("sunrise")
+        if path is None:
+            return
+        try:
+            raw = wallpapers.selected_raw(path)
+        except Exception:  # noqa: BLE001
+            return
+        self._apply_wallpaper({"id": "sunrise", "name": "Sunrise",
+                               "path": path, "source": "dynamic",
+                               "group": "dynamic"}, raw)
 
     # ACK driven transfer: W:B -> WP:BEGIN -> block -> WP:ACK -> ... -> W:E
     def _send_wallpaper(self, raw, reason=""):
@@ -1253,6 +1271,10 @@ class MainWindow(QMainWindow):
         final = theme.set_accent(color)
         self.cfg["accent"] = final
         config.save_config(self.cfg)
+        # Dynamic wallpapers recolor first: if one of them is active, the
+        # design frame re-sent below carries the updated version.
+        wallpapers.refresh_dynamic(final)
+        self.wallpaper_panel.refresh_theme()
         for button in self.keypad.buttons.values():
             button.update()
         self.display_preview.refresh_theme()
@@ -1614,12 +1636,8 @@ class MainWindow(QMainWindow):
         return cache.get("app2"), bool(cache.get("app2_muted"))
 
     def _audio_apps_list(self):
-        if audio is None:
-            return []
-        try:
-            return audio.audio_apps()
-        except Exception:  # noqa: BLE001 - COM init may fail without pycaw
-            return []
+        """Cached audio-session process names (filled by the worker thread)."""
+        return list((self._audio_snapshot or {}).get("apps") or [])
 
     def _sync_e2_config(self):
         if hasattr(self, "e2_config"):
@@ -1711,6 +1729,8 @@ class MainWindow(QMainWindow):
 
     # ----------------------------------------------------------------- audio
     def _audio_loop(self):
+        last_apps = []
+        tick = 0
         while not self._audio_stop.is_set():
             try:
                 target = self.cfg["audio"].get("target_app", "")
@@ -1725,10 +1745,19 @@ class MainWindow(QMainWindow):
                         data2 = audio.snapshot(e2_target)
                         data["app2"] = data2.get("app")
                         data["app2_muted"] = data2.get("app_muted", False)
+                    if tick % 4 == 0:
+                        # Audio session enumeration is slow COM work: keep it
+                        # on this worker, the UI only reads the cached list.
+                        try:
+                            last_apps = audio.audio_apps()
+                        except Exception:  # noqa: BLE001
+                            pass
+                    data["apps"] = list(last_apps)
                 except Exception as exc:  # noqa: BLE001
                     data = {"master": None, "master_muted": False, "app": None,
                             "app_muted": False, "app_name": target,
                             "error": str(exc)}
+            tick += 1
             if data is not None:
                 self._audio_bridge.ready.emit(data)
             self._audio_stop.wait(0.5)
@@ -1736,8 +1765,11 @@ class MainWindow(QMainWindow):
     def _on_audio_snapshot(self, data):
         if data == self._audio_snapshot:
             return
+        apps_changed = data.get("apps") != (self._audio_snapshot or {}).get("apps")
         self._audio_snapshot = data
         self._apply_audio_view()
+        if apps_changed:
+            self.e2_config.refresh_targets(self._audio_apps_list())
 
     def _on_telemetry(self, data):
         cpu, gpu, ram = data.get("cpu"), data.get("gpu"), data.get("ram")

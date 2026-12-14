@@ -71,12 +71,12 @@ byte COL_PINS[3] = {22, 12, 13};
 #define KEYPAD_MAX_HELD         2   // diode-less matrix: 3+ keys ghost
 #define ENC_SW_DEBOUNCE_MS      30
 #define ENC_STEPS_PER_DETENT    4
-#define FLASH_HOLD_MS           220
+#define FLASH_HOLD_MS           150
 #define LIVE_TIMEOUT_MS         3000
 
 // Wallpaper transfer block size, must match pc_app/protocol.py
 #define WP_BLOCK_BYTES 768
-#define FIRMWARE_VERSION 3
+#define FIRMWARE_VERSION 4
 
 // Serial-driven hardware bring-up (B/C/R/I/P/E/K/Q/S commands).
 #define BRINGUP 1
@@ -205,7 +205,7 @@ int telemetryGpu  = -1;
 int telemetryRam  = -1;
 int telemetryTemp = INT_MIN;
 
-int enc1Percent = 0;int enc2Percent = 0;
+int enc1Percent = -1;int enc2Percent = -1;   // -1 = no data yet (no PC)
 bool enc1Muted  = false;
 bool enc2Muted  = false;
 
@@ -242,25 +242,42 @@ static bool keymapValid(const char *map) {
   return true;
 }
 
-// Key flash badge
+// Key flash border
 static bool flashActive = false;
 static unsigned long flashStart = 0;
 static char flashKeyChar = ' ';
-static uint16_t accentColor = 0xAA1E;   // RGB565 of #A855F7
+static uint16_t accentColor = 0x781F;   // spec accent (violet)
+static uint16_t accentLabel = 0xA29F;   // spec secondary accent (labels)
 
-// Header status / key chip caches live in the common field cache.
+// ============================================================================
+// HUD LAYOUT (landscape 284 x 76)
+// ============================================================================
+#define GAUGE_L_X   0        // E1 gauge  x 0..67
+#define GAUGE_R_X   216      // E2 gauge  x 216..283
+#define GAUGE_W     68
+#define GAUGE_Y     16
+#define GAUGE_H     60
+#define GAUGE_R     25
+#define GAUGE_CY    42
+#define ARC_A0      135
+#define ARC_A1      405
+#define METRIC_X0   72       // three 46 px columns: 72, 118, 164
+#define METRIC_DX   46
+#define METRIC_W    44
+#define MODE_X      72
+#define MODE_Y      50
 
 // ============================================================================
 // FRAMEBUFFER + DIRTY RECTS
 // ============================================================================
-// bgBuffer holds the wallpaper *plus* every static UI element (header, labels,
-// ring tracks, bar tracks). Dynamic values are drawn into a small GFXcanvas16
-// that is pre-filled from bgBuffer, then blitted to the panel - so the
-// background is never repainted and nothing flickers.
+// bgBuffer holds the wallpaper *plus* every static UI element (labels, gauge
+// tracks, bar tracks, MODE caption). Dynamic values are drawn into a small
+// GFXcanvas16 that is pre-filled from bgBuffer, then blitted to the panel - so
+// the background is never repainted and nothing flickers.
 static uint16_t bgBuffer[PANEL_W * PANEL_H];
 
-#define CANVAS_W 100
-#define CANVAS_H 40
+#define CANVAS_W 148
+#define CANVAS_H 60
 static GFXcanvas16 *canvas = nullptr;
 
 static int16_t fieldX = 0, fieldY = 0, fieldW = 0, fieldH = 0;
@@ -289,8 +306,8 @@ void pollSerial(void);
 void handleCommand(const char *line);
 void sendProfile(void);
 bool keyToRowCol(char key, uint8_t &row, uint8_t &col);
-void drawFlashChip(void);
-uint16_t dim565(uint16_t color, uint8_t num, uint8_t den);
+void drawFlashBorder(void);
+uint16_t lighten565(uint16_t color, uint8_t amount);
 
 // ============================================================================
 // SETUP
@@ -467,7 +484,7 @@ void loop() {
 
   if (!wpReceiving && flashActive && now - flashStart >= FLASH_HOLD_MS) {
     flashActive = false;
-    drawFlashChip();
+    drawFlashBorder();
   }
 
   if (testActive) {
@@ -587,59 +604,46 @@ static void canvasArcPts(int16_t cx, int16_t cy, int16_t r,
 // BACKGROUND / STATIC CHROME
 // ============================================================================
 void buildDefaultBackground(void) {
-  uint16_t deepest = tft.color565(0x0B, 0x0B, 0x10);
-  uint16_t mid     = tft.color565(0x13, 0x0E, 0x1E);
-  uint16_t upper   = tft.color565(0x1E, 0x13, 0x33);
+  // Smooth vertical gradient: near-black at the top -> deep violet at the
+  // bottom (the old three hard bands looked banded on the real panel).
   for (int16_t y = 0; y < PANEL_H; y++) {
+    float t = (float)y / (PANEL_H - 1);
+    uint8_t r = (uint8_t)(0x0B + (0x1A - 0x0B) * t);
+    uint8_t g = (uint8_t)(0x0B + (0x10 - 0x0B) * t);
+    uint8_t b = (uint8_t)(0x12 + (0x2C - 0x12) * t);
+    uint16_t color = tft.color565(r, g, b);
     for (int16_t x = 0; x < PANEL_W; x++) {
-      float t = (float)x / PANEL_W * 0.55f + (float)y / PANEL_H * 0.45f;
-      uint16_t color;
-      if (t < 0.55f) color = (t < 0.275f) ? deepest : mid;
-      else color = upper;
       bgBuffer[y * PANEL_W + x] = color;
     }
   }
 }
 
 void renderChrome(void) {
-  uint16_t accent = accentColor;
-  uint16_t headerTop = tft.color565(0x14, 0x0E, 0x22);
-  uint16_t headerLine = dim565(accent, 2, 5);
-  uint16_t labelColor = tft.color565(0x9C, 0x8F, 0xB8);
-  uint16_t textColor  = tft.color565(0xED, 0xE9, 0xFE);
   uint16_t trackColor = tft.color565(0x2A, 0x2A, 0x33);
-  uint16_t accentSoft = tft.color565(0xC4, 0xB5, 0xFD);
+  uint16_t barTrack   = tft.color565(0x23, 0x23, 0x2E);
 
-  // Header bar + accent underline.
-  bgFillRect(0, 0, PANEL_W, 15, headerTop);
-  bgFillRect(0, 15, PANEL_W, 1, headerLine);
-  bgText(11, 3, 78, 10, 11, 4, "FINTR DECK", textColor, 1);
-
-  // Encoder ring tracks + labels.
-  const int16_t centers[2] = {74, 210};
+  // Encoder gauge tracks + labels (x 0..67 and x 216..283).
+  const int16_t ringX[2] = {GAUGE_L_X, GAUGE_R_X};
   const char *ringLabels[2] = {"E1", "E2"};
   for (uint8_t i = 0; i < 2; i++) {
-    bgToCanvas(centers[i] - 16, 25, 32, 32);
-    canvas->drawCircle(16, 16, 12, trackColor);
-    canvas->drawCircle(16, 16, 13, trackColor);
-    canvas->drawCircle(16, 16, 14, trackColor);
-    canvasToBg(centers[i] - 16, 25, 32, 32);
-    bgText(centers[i] - 16, 16, 32, 9, centers[i] - 6, 16,
-           ringLabels[i], accentSoft, 1);
+    bgToCanvas(ringX[i], GAUGE_Y, GAUGE_W, GAUGE_H);
+    for (uint8_t k = 0; k < 4; k++)
+      canvasArcPts(34, GAUGE_CY - GAUGE_Y, GAUGE_R - k, ARC_A0, ARC_A1, trackColor);
+    canvasToBg(ringX[i], GAUGE_Y, GAUGE_W, GAUGE_H);
+    bgText(ringX[i], 2, GAUGE_W, 9, ringX[i] + 34 - 6, 2,
+           ringLabels[i], accentLabel, 1);
   }
 
-  // Telemetry labels + bar tracks.
-  const int16_t tCenters[3] = {108, 142, 176};
+  // Telemetry labels + bar tracks (three 46 px columns).
   const char *tLabels[3] = {"CPU", "GPU", "RAM"};
   for (uint8_t i = 0; i < 3; i++) {
-    bgText(tCenters[i] - 12, 20, 24, 8, tCenters[i] - 9, 21,
-           tLabels[i], labelColor, 1);
-    bgFillRect(tCenters[i] - 11, 44, 22, 3, tft.color565(0x23, 0x23, 0x2E));
+    int16_t cx = METRIC_X0 + i * METRIC_DX + METRIC_W / 2;
+    bgText(cx - 22, 2, METRIC_W, 9, cx - 9, 2, tLabels[i], accentLabel, 1);
+    bgFillRect(cx - 20, 33, 40, 4, barTrack);
   }
 
-  // MODE caption.
-  bgText(PANEL_W / 2 - 20, 52, 40, 9, PANEL_W / 2 - 12, 52,
-         "MODE", accentSoft, 1);
+  // MODE caption above the profile name field.
+  bgText(MODE_X, 44, 30, 9, MODE_X, 44, "MODE", accentLabel, 1);
 }
 
 void drawFullFrame(void) {
@@ -680,88 +684,113 @@ static void fieldCommit(uint8_t id, const char *key) {
   fieldValid[id] = true;
 }
 
-static void drawRingField(uint8_t id, int16_t cx, int percent, bool muted,
+static void drawRingField(uint8_t id, int16_t x0, int percent, bool muted,
                           const char *text) {
   char key[24];
   snprintf(key, sizeof(key), "%d|%d|%s", percent, muted ? 1 : 0, text);
-  if (!fieldBegin(id, cx - 16, 16, 32, 40, key)) return;
+  if (!fieldBegin(id, x0, GAUGE_Y, GAUGE_W, GAUGE_H, key)) return;
 
-  int16_t cy = 41 - 16;
-  int16_t center = 16;
+  int16_t cy = GAUGE_CY - GAUGE_Y;          // canvas-local centre
   if (!muted && percent > 0) {
-    int16_t span = (int16_t)(percent * 3.6f);
-    canvasArcPts(center, cy, 12, -90, -90 + span, dim565(accentColor, 2, 5));
-    canvasArcPts(center, cy, 13, -90, -90 + span, accentColor);
-    canvasArcPts(center, cy, 14, -90, -90 + span, accentColor);
+    uint8_t span = (uint8_t)((percent > 100 ? 100 : percent) * 270 / 100);
+    for (uint8_t k = 0; k < 4; k++)
+      canvasArcPts(34, cy, GAUGE_R - k, ARC_A0, ARC_A0 + span, accentColor);
   }
-  canvasTextCentered(text, center, cy - 3, 0xFFFF, 1);
+
+  if (strcmp(text, "MUTE") == 0) {
+    canvasTextCentered(text, 34, cy - 4, 0x7BEF, 1);
+  } else {
+    // "72%" -> big number, small percent sign, both inside the ring.
+    char digits[8];
+    size_t n = strlen(text);
+    bool hasPct = (n > 0 && text[n - 1] == '%');
+    size_t dn = hasPct ? n - 1 : n;
+    if (dn > sizeof(digits) - 1) dn = sizeof(digits) - 1;
+    memcpy(digits, text, dn);
+    digits[dn] = '\0';
+
+    int16_t numW = (int16_t)dn * 12;        // size 2 -> 12 px/char
+    int16_t tx = 34 - (numW + (hasPct ? 8 : 0)) / 2;
+    canvas->setTextSize(2);
+    canvas->setTextColor(0xFFFF);
+    canvas->setCursor(tx, cy - 8);
+    canvas->print(digits);
+    if (hasPct) {
+      canvas->setTextSize(1);
+      canvas->setTextColor(accentLabel);
+      canvas->setCursor(tx + numW + 1, cy + 1);
+      canvas->print('%');
+    }
+  }
   fieldCommit(id, key);
 }
 
 static void drawTelemetryField(uint8_t id, int16_t cx, int value) {
-  char text[8];
-  if (value < 0) strcpy(text, "--%");
-  else snprintf(text, sizeof(text), "%d%%", value);
+  char number[8];
+  if (value < 0) strcpy(number, "--");
+  else snprintf(number, sizeof(number), "%d", value);
 
   char key[16];
   snprintf(key, sizeof(key), "%d", value);
-  if (!fieldBegin(id, cx - 13, 20, 26, 28, key)) return;
+  if (!fieldBegin(id, cx - 22, 10, METRIC_W, 30, key)) return;
 
-  bgToCanvas(cx - 13, 20, 26, 28);
-  canvasTextCentered(text, 13, 9, 0xFFFF, 1);
+  int16_t numW = (int16_t)strlen(number) * 12;         // size 2 -> 12 px/char
+  int16_t pctW = (value < 0) ? 0 : 6;                  // size 1 "%"
+  int16_t tx = 22 - (numW + pctW) / 2;
+  canvas->setTextSize(2);
+  canvas->setTextColor(0xFFFF);
+  canvas->setCursor(tx, 2);
+  canvas->print(number);
+
+  if (value >= 0) {
+    canvas->setTextSize(1);
+    canvas->setTextColor(accentLabel);
+    canvas->setCursor(tx + numW + 1, 9);
+    canvas->print('%');
+  }
 
   int fill = (value < 0) ? 0 : max(0, min(100, value));
   if (fill > 0) {
     uint16_t bar = accentColor;
     if (value > 90)      bar = tft.color565(0xEF, 0x44, 0x44);
     else if (value > 70) bar = tft.color565(0xF5, 0x9E, 0x0B);
-    int16_t width = (int16_t)(22.0f * fill / 100.0f);
+    int16_t width = (int16_t)(40.0f * fill / 100.0f);
     if (width < 1) width = 1;
-    canvas->fillRect(2, 24, width, 3, bar);
+    canvas->fillRect(2, 23, width, 4, bar);
   }
   fieldCommit(id, key);
 }
 
 static void drawProfileField(void) {
   const char *name = profileNames[activeProfile];
-  if (!fieldBegin(5, 92, 58, 100, 18, name)) return;
-  bgToCanvas(92, 58, 100, 18);
-  canvasTextCentered(name, 50, 3, accentColor, 2);
+  if (!fieldBegin(5, MODE_X, MODE_Y, 140, 22, name)) return;
+  canvasTextCentered(name, 70, 3, accentColor, 2);
   fieldCommit(5, name);
 }
 
 static void drawStatusField(void) {
-  const char *text = pcLive ? "LIVE" : "OFFLINE";
+  const char *key = pcLive ? "live" : "offline";
   uint16_t color = pcLive ? tft.color565(0x10, 0xB9, 0x81)
                           : tft.color565(0x6B, 0x72, 0x80);
-  if (!fieldBegin(6, PANEL_W - 52, 2, 52, 11, text)) return;
-  bgToCanvas(PANEL_W - 52, 2, 52, 11);
-  canvas->fillCircle(4, 5, 2, color);
-  canvas->setTextSize(1);
-  canvas->setTextColor(color);
-  canvas->setCursor(10, 1);
-  canvas->print(text);
-  fieldCommit(6, text);
+  int16_t x = 197;
+  if (!fieldBegin(6, x, 43, 14, 12, key)) return;
+  canvas->fillCircle(7, 5, 2, color);
+  fieldCommit(6, key);
 }
 
-void drawFlashChip(void) {
-  if (!flashActive) {
-    if (!fieldBegin(7, PANEL_W / 2 - 30, 1, 60, 12, "")) return;
-    bgToCanvas(PANEL_W / 2 - 30, 1, 60, 12);
-    fieldCommit(7, "");
+// Thin accent frame around the whole panel, 150 ms (spec: key-press feedback).
+void drawFlashBorder(void) {
+  if (flashActive) {
+    tft.drawRect(0, 0, PANEL_W, PANEL_H, accentColor);
     return;
   }
-  char text[10];
-  snprintf(text, sizeof(text), "KEY %c", flashKeyChar);
-  if (!fieldBegin(7, PANEL_W / 2 - 30, 1, 60, 12, text)) return;
-  bgToCanvas(PANEL_W / 2 - 30, 1, 60, 12);
-  canvas->fillRect(2, 0, 56, 12, accentColor);
-  canvas->setTextSize(1);
-  canvas->setTextColor(0x0000);
-  int16_t width = (int16_t)strlen(text) * 6;
-  canvas->setCursor(30 - width / 2, 2);
-  canvas->print(text);
-  fieldCommit(7, text);
+  tft.drawRGBBitmap(0, 0, bgBuffer, PANEL_W, 1);
+  tft.drawRGBBitmap(0, PANEL_H - 1, bgBuffer + (PANEL_H - 1) * PANEL_W, PANEL_W, 1);
+  for (int16_t y = 0; y < PANEL_H; y++) {
+    tft.drawRGBBitmap(0, y, bgBuffer + y * PANEL_W, 1, 1);
+    tft.drawRGBBitmap(PANEL_W - 1, y,
+                      bgBuffer + y * PANEL_W + (PANEL_W - 1), 1, 1);
+  }
 }
 
 void updateValues(bool force) {
@@ -769,26 +798,30 @@ void updateValues(bool force) {
 
   char text[8];
   if (enc1Muted) strcpy(text, "MUTE");
+  else if (enc1Percent < 0) strcpy(text, "--");
   else snprintf(text, sizeof(text), "%d%%", enc1Percent);
-  drawRingField(0, 74, enc1Percent, enc1Muted, text);
+  drawRingField(0, GAUGE_L_X, enc1Percent, enc1Muted, text);
 
   if (enc2Muted) strcpy(text, "MUTE");
+  else if (enc2Percent < 0) strcpy(text, "--");
   else snprintf(text, sizeof(text), "%d%%", enc2Percent);
-  drawRingField(1, 210, enc2Percent, enc2Muted, text);
+  drawRingField(1, GAUGE_R_X, enc2Percent, enc2Muted, text);
 
-  drawTelemetryField(2, 108, telemetryCpu);
-  drawTelemetryField(3, 142, telemetryGpu);
-  drawTelemetryField(4, 176, telemetryRam);
+  drawTelemetryField(2, METRIC_X0 + METRIC_W / 2, telemetryCpu);
+  drawTelemetryField(3, METRIC_X0 + METRIC_DX + METRIC_W / 2, telemetryGpu);
+  drawTelemetryField(4, METRIC_X0 + 2 * METRIC_DX + METRIC_W / 2, telemetryRam);
   drawProfileField();
   drawStatusField();
-  drawFlashChip();
 }
 
-uint16_t dim565(uint16_t color, uint8_t num, uint8_t den) {
-  uint8_t r = ((color >> 11) & 0x1F) * num / den;
-  uint8_t g = ((color >> 5) & 0x3F) * num / den;
-  uint8_t b = (color & 0x1F) * num / den;
-  return (r << 11) | (g << 5) | b;
+uint16_t lighten565(uint16_t color, uint8_t amount) {
+  uint16_t r = (color >> 11) & 0x1F;
+  uint16_t g = (color >> 5) & 0x3F;
+  uint16_t b = color & 0x1F;
+  r = (uint16_t)(r + (31 - r) * amount / 255);
+  g = (uint16_t)(g + (63 - g) * amount / 255);
+  b = (uint16_t)(b + (31 - b) * amount / 255);
+  return (uint16_t)((r << 11) | (g << 5) | b);
 }
 
 // ============================================================================
@@ -809,6 +842,10 @@ bool keyToRowCol(char key, uint8_t &row, uint8_t &col) {
 
 void sendProfile(void) {
   Serial.print(F("PROFILE:"));
+  Serial.print(activeProfile + 1);
+  Serial.print(':');
+  Serial.println(profileNames[activeProfile]);
+  Serial.print(F("PAGENAME:"));
   Serial.print(activeProfile + 1);
   Serial.print(':');
   Serial.println(profileNames[activeProfile]);
@@ -833,7 +870,10 @@ static void emitKey(char key) {
   flashActive = true;
   flashStart = now;
   flashKeyChar = key;
-  if (!wpReceiving) updateValues(false);
+  if (!wpReceiving) {
+    updateValues(false);
+    drawFlashBorder();
+  }
 
   uint8_t row = 0;
   uint8_t col = 0;
@@ -1307,6 +1347,7 @@ void handleCommand(const char *line) {
     if (strlen(line) >= 8) {
       unsigned long v = strtoul(line + 2, nullptr, 16);
       accentColor = tft.color565((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
+      accentLabel = lighten565(accentColor, 90);
       if (!wpReceiving) {
         if (frameFromPc) {
           updateValues(true);
@@ -1324,7 +1365,10 @@ void handleCommand(const char *line) {
     if (line[2]) flashKeyChar = line[2];
     flashActive = true;
     flashStart = millis();
-    updateValues(false);
+    if (!wpReceiving) {
+      updateValues(false);
+      drawFlashBorder();
+    }
     return;
   }
   if (line[0] == 'T' && line[1] == ':') {

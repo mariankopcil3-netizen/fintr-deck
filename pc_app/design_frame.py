@@ -21,15 +21,14 @@ FONT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "gfx5x7.bin")
 
 # Colours mirrored from firmware renderChrome().
-HEADER_TOP = (0x14, 0x0E, 0x22)
-LABEL_COLOR = (0x9C, 0x8F, 0xB8)
-TEXT_COLOR = (0xED, 0xE9, 0xFE)
 TRACK_COLOR = (0x2A, 0x2A, 0x33)
-ACCENT_SOFT = (0xC4, 0xB5, 0xFD)
 BAR_TRACK = (0x23, 0x23, 0x2E)
 
-RING_CENTERS = ((74, "E1"), (210, "E2"))
-TELEMETRY = ((108, "CPU"), (142, "GPU"), (176, "RAM"))
+GAUGE_L_X, GAUGE_R_X = 0, 216
+GAUGE_R, GAUGE_CY = 25, 42
+ARC_A0, ARC_A1 = 135, 405
+TELEMETRY = ((95, "CPU"), (141, "GPU"), (187, "RAM"))
+MODE_XY = (72, 44)
 
 _FONT = None
 
@@ -53,9 +52,12 @@ def _accent_rgb():
         return (0xA8, 0x55, 0xF7)
 
 
-def _dim(color, num, den):
-    """Firmware dim565() equivalent on 8-bit channels."""
-    return tuple(c * num // den for c in color)
+def _lighten(color, amount):
+    """Firmware lighten565() equivalent (RGB565 quantised, then expanded)."""
+    r = min(31, (color[0] >> 3) + (31 - (color[0] >> 3)) * amount // 255)
+    g = min(63, (color[1] >> 2) + (63 - (color[1] >> 2)) * amount // 255)
+    b = min(31, (color[2] >> 3) + (31 - (color[2] >> 3)) * amount // 255)
+    return (r * 255 // 31, g * 255 // 63, b * 255 // 31)
 
 
 def _text(draw, x, y, text, color, size=1):
@@ -80,45 +82,45 @@ def _text(draw, x, y, text, color, size=1):
 
 
 def _default_background():
-    """Firmware buildDefaultBackground() three-band diagonal gradient."""
-    bands = ((0.275, (0x0B, 0x0B, 0x10)),
-             (0.55, (0x13, 0x0E, 0x1E)),
-             (1.01, (0x1E, 0x13, 0x33)))
+    """Firmware buildDefaultBackground() vertical gradient, near-black -> violet."""
     image = Image.new("RGB", (PANEL_W, PANEL_H))
     pixels = image.load()
     for y in range(PANEL_H):
+        t = y / (PANEL_H - 1)
+        color = (int(0x0B + (0x1A - 0x0B) * t),
+                 int(0x0B + (0x10 - 0x0B) * t),
+                 int(0x12 + (0x2C - 0x12) * t))
         for x in range(PANEL_W):
-            t = x / PANEL_W * 0.55 + y / PANEL_H * 0.45
-            for limit, color in bands:
-                if t < limit:
-                    pixels[x, y] = color
-                    break
+            pixels[x, y] = color
     return image
+
+
+def _arc(draw, cx, cy, r, start, end, color, width=1):
+    """Pillow arc, angles in the same convention as the firmware."""
+    for lo, hi in ((start, min(end, 360)), (0, max(0, end - 360))):
+        if hi <= lo:
+            continue
+        draw.arc([cx - r, cy - r, cx + r, cy + r], lo, hi,
+                 fill=color, width=width)
 
 
 def _chrome(draw, accent):
     """Static UI layer, coordinates and colours from firmware renderChrome()."""
-    header_line = _dim(accent, 2, 5)
+    label = _lighten(accent, 90)   # firmware accentLabel
 
-    # Header bar + accent underline + title.
-    draw.rectangle([0, 0, PANEL_W - 1, 14], fill=HEADER_TOP)
-    draw.rectangle([0, 15, PANEL_W - 1, 15], fill=header_line)
-    _text(draw, 11, 4, "FINTR DECK", TEXT_COLOR)
+    # Encoder gauge tracks (dynamic arcs + values are drawn by the firmware).
+    for x0 in (GAUGE_L_X, GAUGE_R_X):
+        _arc(draw, x0 + 34, GAUGE_CY, GAUGE_R, ARC_A0, ARC_A1,
+             TRACK_COLOR, width=4)
+        _text(draw, x0 + 34 - 6, 2, "E1" if x0 == GAUGE_L_X else "E2", label)
 
-    # Encoder ring tracks (dynamic arcs + values are drawn by the firmware).
-    for cx, label in RING_CENTERS:
-        for radius in (12, 13, 14):
-            draw.ellipse([cx - radius, 41 - radius, cx + radius, 41 + radius],
-                         outline=TRACK_COLOR)
-        _text(draw, cx - 6, 16, label, ACCENT_SOFT)
-
-    # Telemetry labels + bar tracks.
-    for cx, label in TELEMETRY:
-        _text(draw, cx - 9, 21, label, LABEL_COLOR)
-        draw.rectangle([cx - 11, 44, cx + 10, 46], fill=BAR_TRACK)
+    # Telemetry labels + bar tracks (46 px columns).
+    for cx, text in TELEMETRY:
+        _text(draw, cx - 9, 2, text, label)
+        draw.rectangle([cx - 20, 33, cx + 19, 36], fill=BAR_TRACK)
 
     # MODE caption above the profile name field.
-    _text(draw, PANEL_W // 2 - 12, 52, "MODE", ACCENT_SOFT)
+    _text(draw, MODE_XY[0], MODE_XY[1], "MODE", label)
 
 
 def build(path):

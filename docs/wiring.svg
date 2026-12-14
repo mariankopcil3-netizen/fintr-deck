@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="856" viewBox="0 0 1280 856">
+  <defs>
+    <style>
+      .bg { fill: #0f1117; }
+      .box { fill: #171a23; stroke: #2d3344; stroke-width: 1.5; rx: 14; }
+      .hdr { fill: #eef0f6; font: 600 17px "Segoe UI", Arial, sans-serif; }
+      .sub { fill: #8b93a7; font: 12px "Segoe UI", Arial, sans-serif; }
+      .pin { fill: #e6e8f0; font: 600 13px Consolas, "Courier New", monospace; }
+      .lbl { fill: #b6bdd0; font: 13px "Segoe UI", Arial, sans-serif; }
+      .chip { fill: #0f1117; stroke: #3a4258; stroke-width: 1; rx: 4; }
+      .wire { fill: none; stroke-width: 2.4; stroke-linecap: round; }
+      .disp { stroke: #22d3ee; }
+      .power { stroke: #f87171; }
+      .gnd { stroke: #94a3b8; }
+      .row { stroke: #4ade80; }
+      .col { stroke: #facc15; }
+      .e1 { stroke: #a78bfa; }
+      .e2 { stroke: #f472b6; }
+      .d-disp { fill: #22d3ee; }
+      .d-power { fill: #f87171; }
+      .d-gnd { fill: #94a3b8; }
+      .d-row { fill: #4ade80; }
+      .d-col { fill: #facc15; }
+      .d-e1 { fill: #a78bfa; }
+      .d-e2 { fill: #f472b6; }
+      .title { fill: #f5f6fb; font: 700 26px "Segoe UI", Arial, sans-serif; }
+      .foot { fill: #6f778c; font: 12px "Segoe UI", Arial, sans-serif; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1280" height="856"/>
+  <text class="title" x="60" y="42">Fintr Deck - zapojeni (ESP32 DevKit v1, 30 pinu)</text>
+  <text class="foot" x="1220" y="42" text-anchor="end">3.3 V logika | spolecna GND | USB napajeni</text>
+
+  <!-- ESP32 box -->
+  <rect class="box" x="60" y="64" width="320" height="752"/>
+  <text class="hdr" x="84" y="94">ESP32 DevKit v1</text>
+  <text class="sub" x="84" y="112">30 pinu | USB 5 V</text>
+
+  <!-- DISPLAY -->
+  <rect class="box" x="680" y="64" width="540" height="286"/>
+  <text class="hdr" x="704" y="94">ST7789 2.25" IPS 76x284 (284x76 landscape)</text>
+  <text class="sub" x="704" y="112">SPI (VSPI) | BLK aktivni LOW</text>
+
+  <!-- MATRIX -->
+  <rect class="box" x="680" y="366" width="540" height="230"/>
+  <text class="hdr" x="704" y="396">Matice klaves 4x3 (12x MX switche)</text>
+  <text class="sub" x="704" y="414">radky = vystupy, sloupce = vstupy s internim pull-up</text>
+
+  <!-- ENCODERS -->
+  <rect class="box" x="680" y="612" width="540" height="204"/>
+  <text class="hdr" x="704" y="642">2x rota&#269;n&#237; enkod&#233;r EC11 s push</text>
+  <text class="sub" x="704" y="660">E1 = systemova hlasitost, E2 = konfigurovatelny</text>
+
+  <!-- Wires: display. y values: 150,174,206,230,254,278,302,326 -->
+  <path class="wire power" d="M 330 150 H 680"/>
+  <path class="wire gnd"   d="M 330 174 H 680"/>
+  <path class="wire disp"  d="M 330 206 H 680"/>
+  <path class="wire disp"  d="M 330 230 H 680"/>
+  <path class="wire disp"  d="M 330 254 H 680"/>
+  <path class="wire disp"  d="M 330 278 H 680"/>
+  <path class="wire disp"  d="M 330 302 H 680"/>
+  <path class="wire disp"  d="M 330 326 H 680"/>
+
+  <!-- ESP32 pin chips + labels (display) -->
+  <!-- row template: pin chip at 296..346, connector dot x=330 -->
+  <rect class="chip" x="286" y="139" width="64" height="22"/><text class="pin" x="318" y="155" text-anchor="middle">3V3</text>
+  <text class="lbl" x="84" y="155">napajeni displeje</text>
+  <rect class="chip" x="286" y="163" width="64" height="22"/><text class="pin" x="318" y="179" text-anchor="middle">GND</text>
+  <text class="lbl" x="84" y="179">spolecna zem</text>
+  <rect class="chip" x="286" y="195" width="64" height="22"/><text class="pin" x="318" y="211" text-anchor="middle">GPIO23</text>
+  <text class="lbl" x="84" y="211">SDA (MOSI)</text>
+  <rect class="chip" x="286" y="219" width="64" height="22"/><text class="pin" x="318" y="235" text-anchor="middle">GPIO18</text>
+  <text class="lbl" x="84" y="235">SCL (SCLK)</text>
+  <rect class="chip" x="286" y="243" width="64" height="22"/><text class="pin" x="318" y="259" text-anchor="middle">GPIO5</text>
+  <text class="lbl" x="84" y="259">CS</text>
+  <rect class="chip" x="286" y="267" width="64" height="22"/><text class="pin" x="318" y="283" text-anchor="middle">GPIO16</text>
+  <text class="lbl" x="84" y="283">DC</text>
+  <rect class="chip" x="286" y="291" width="64" height="22"/><text class="pin" x="318" y="307" text-anchor="middle">GPIO4</text>
+  <text class="lbl" x="84" y="307">RST</text>
+  <rect class="chip" x="286" y="315" width="64" height="22"/><text class="pin" x="318" y="331" text-anchor="middle">GPIO17</text>
+  <text class="lbl" x="84" y="331">BLK (podsviceni)</text>
+
+  <!-- display target labels + dots -->
+  <circle class="d-power" cx="680" cy="150" r="4"/><text class="pin" x="700" y="155">VCC</text>
+  <circle class="d-gnd"   cx="680" cy="174" r="4"/><text class="pin" x="700" y="179">GND</text>
+  <circle class="d-disp"  cx="680" cy="206" r="4"/><text class="pin" x="700" y="211">SDA</text>
+  <circle class="d-disp"  cx="680" cy="230" r="4"/><text class="pin" x="700" y="235">SCL</text>
+  <circle class="d-disp"  cx="680" cy="254" r="4"/><text class="pin" x="700" y="259">CS</text>
+  <circle class="d-disp"  cx="680" cy="278" r="4"/><text class="pin" x="700" y="283">DC</text>
+  <circle class="d-disp"  cx="680" cy="302" r="4"/><text class="pin" x="700" y="307">RST</text>
+  <circle class="d-disp"  cx="680" cy="326" r="4"/><text class="pin" x="700" y="331">BLK</text>
+  <text class="sub" x="900" y="155">3V3 (ne 5 V!)</text>
+  <text class="sub" x="900" y="331">aktivni LOW</text>
+
+  <!-- MATRIX wires: rows 438,462,486,510; cols 536,560,584 -->
+  <path class="wire row" d="M 330 438 H 680"/>
+  <path class="wire row" d="M 330 462 H 680"/>
+  <path class="wire row" d="M 330 486 H 680"/>
+  <path class="wire row" d="M 330 510 H 680"/>
+  <path class="wire col" d="M 330 536 H 680"/>
+  <path class="wire col" d="M 330 560 H 680"/>
+  <path class="wire col" d="M 330 584 H 680"/>
+
+  <rect class="chip" x="286" y="427" width="64" height="22"/><text class="pin" x="318" y="443" text-anchor="middle">GPIO15</text>
+  <text class="lbl" x="84" y="443">radek 0 (R0)</text>
+  <rect class="chip" x="286" y="451" width="64" height="22"/><text class="pin" x="318" y="467" text-anchor="middle">GPIO2</text>
+  <text class="lbl" x="84" y="467">radek 1 (R1)</text>
+  <rect class="chip" x="286" y="475" width="64" height="22"/><text class="pin" x="318" y="491" text-anchor="middle">GPIO19</text>
+  <text class="lbl" x="84" y="491">radek 2 (R2)</text>
+  <rect class="chip" x="286" y="499" width="64" height="22"/><text class="pin" x="318" y="515" text-anchor="middle">GPIO21</text>
+  <text class="lbl" x="84" y="515">radek 3 (R3)</text>
+  <rect class="chip" x="286" y="525" width="64" height="22"/><text class="pin" x="318" y="541" text-anchor="middle">GPIO22</text>
+  <text class="lbl" x="84" y="541">sloupec 0 (C0)</text>
+  <rect class="chip" x="286" y="549" width="64" height="22"/><text class="pin" x="318" y="565" text-anchor="middle">GPIO12</text>
+  <text class="lbl" x="84" y="565">sloupec 1 (C1)</text>
+  <rect class="chip" x="286" y="573" width="64" height="22"/><text class="pin" x="318" y="589" text-anchor="middle">GPIO13</text>
+  <text class="lbl" x="84" y="589">sloupec 2 (C2)</text>
+
+  <circle class="d-row" cx="680" cy="438" r="4"/><text class="pin" x="700" y="443">R0</text>
+  <circle class="d-row" cx="680" cy="462" r="4"/><text class="pin" x="700" y="467">R1</text>
+  <circle class="d-row" cx="680" cy="486" r="4"/><text class="pin" x="700" y="491">R2</text>
+  <circle class="d-row" cx="680" cy="510" r="4"/><text class="pin" x="700" y="515">R3</text>
+  <circle class="d-col" cx="680" cy="536" r="4"/><text class="pin" x="700" y="541">C0</text>
+  <circle class="d-col" cx="680" cy="560" r="4"/><text class="pin" x="700" y="565">C1</text>
+  <circle class="d-col" cx="680" cy="584" r="4"/><text class="pin" x="700" y="589">C2</text>
+  <text class="sub" x="820" y="443">vystupy (aktivni LOW) - spinac mezi Rn a Cn</text>
+  <text class="sub" x="820" y="541">vstupy s internim pull-up</text>
+  <text class="sub" x="820" y="589">GPIO12 je strapping pin - viz README</text>
+
+  <!-- ENCODER wires: E1 686,708,730 ; E2 754,776,798 -->
+  <path class="wire e1" d="M 330 686 H 680"/>
+  <path class="wire e1" d="M 330 708 H 680"/>
+  <path class="wire e1" d="M 330 730 H 680"/>
+  <path class="wire e2" d="M 330 754 H 680"/>
+  <path class="wire e2" d="M 330 776 H 680"/>
+  <path class="wire e2" d="M 330 798 H 680"/>
+
+  <rect class="chip" x="286" y="675" width="64" height="22"/><text class="pin" x="318" y="691" text-anchor="middle">GPIO32</text>
+  <text class="lbl" x="84" y="691">E1 CLK</text>
+  <rect class="chip" x="286" y="697" width="64" height="22"/><text class="pin" x="318" y="713" text-anchor="middle">GPIO33</text>
+  <text class="lbl" x="84" y="713">E1 DT</text>
+  <rect class="chip" x="286" y="719" width="64" height="22"/><text class="pin" x="318" y="735" text-anchor="middle">GPIO25</text>
+  <text class="lbl" x="84" y="735">E1 SW (push)</text>
+  <rect class="chip" x="286" y="743" width="64" height="22"/><text class="pin" x="318" y="759" text-anchor="middle">GPIO26</text>
+  <text class="lbl" x="84" y="759">E2 CLK</text>
+  <rect class="chip" x="286" y="765" width="64" height="22"/><text class="pin" x="318" y="781" text-anchor="middle">GPIO27</text>
+  <text class="lbl" x="84" y="781">E2 DT</text>
+  <rect class="chip" x="286" y="787" width="64" height="22"/><text class="pin" x="318" y="803" text-anchor="middle">GPIO14</text>
+  <text class="lbl" x="84" y="803">E2 SW (push)</text>
+
+  <circle class="d-e1" cx="680" cy="686" r="4"/><text class="pin" x="700" y="691">E1 CLK</text>
+  <circle class="d-e1" cx="680" cy="708" r="4"/><text class="pin" x="700" y="713">E1 DT</text>
+  <circle class="d-e1" cx="680" cy="730" r="4"/><text class="pin" x="700" y="735">E1 SW</text>
+  <circle class="d-e2" cx="680" cy="754" r="4"/><text class="pin" x="700" y="759">E2 CLK</text>
+  <circle class="d-e2" cx="680" cy="776" r="4"/><text class="pin" x="700" y="781">E2 DT</text>
+  <circle class="d-e2" cx="680" cy="798" r="4"/><text class="pin" x="700" y="803">E2 SW</text>
+  <text class="sub" x="810" y="691">E1 = master volume</text>
+  <text class="sub" x="810" y="713">E1 SW = mute systemu</text>
+  <text class="sub" x="810" y="759">E2 = aplikace / scroll / zoom / hotkey</text>
+  <text class="sub" x="810" y="781">E2 SW = mute / prepnuti / hotkey</text>
+  <text class="sub" x="810" y="803">SW spinac proti GND, interni pull-up</text>
+  <text class="foot" x="60" y="842">Vsechny piny 3.3 V logika. Enkodery: CLK/DT/SW proti GND (interni pull-up). Displej napajej z 3V3.</text>
+</svg>

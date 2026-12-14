@@ -1,17 +1,15 @@
 # Dokumentace
 
-- `technicka-prirucka.md` — technická příručka: protokol, mapování kláves,
-  build, Wokwi simulace, troubleshooting
+- [`START_HERE.txt`](START_HERE.txt) — quick start pro stažený release balíček
+- [`technicka-prirucka.md`](technicka-prirucka.md) — technická příručka:
+  protokol, mapování kláves, build, Wokwi simulace, troubleshooting
+- [`wiring.svg`](wiring.svg) — přehledné schéma zapojení všech pinů
 - `images/` — screenshoty pro README
-- `wiring/` — schémata zapojení (budou doplněna spolu s PCB)
-- `demo.mp4` — ukázkové video (nahraj sem; README na něj odkazuje)
+- `demo.mp4` — ukázkové video (volitelné, nahrát ručně)
 
 ## Video v README
 
 GitHub nevykresluje `<video>` tag v README, takže video se odkazuje
-jako soubor: `docs/demo.mp4`. Až ho nahraješ, stačí v README odkaz
-nebo GIF náhled (`docs/images/demo.gif`).
-
-Alternativa bez velkého souboru v repu: nahrát video jako přílohu do
-GitHub issue a vložit vygenerované `user-attachments` URL — GitHub ho pak
-umí přehrát přímo v README.
+jako soubor `docs/demo.mp4`. Alternativa bez velkého souboru v repu je nahrát
+video jako přílohu do GitHub issue a vložit vygenerovanou `user-attachments`
+URL — GitHub ho pak umí přehrát přímo v README.

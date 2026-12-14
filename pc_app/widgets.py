@@ -24,7 +24,7 @@ SCALE = 2
 PANEL_W = 284
 PANEL_H = 76
 MIME_ENTRY = "application/x-keypad-entry"
-FLASH_MS = 220          # on-device badge pulse mirror in the display preview
+FLASH_MS = 150          # on-device border pulse mirror in the display preview
 KEY_FLASH_MS = 2000     # key tile highlight: 2 s smooth fade-out
 KEY_FLASH_FPS = 30
 
@@ -58,6 +58,7 @@ class KeyButton(QPushButton):
         self._flash_level = 0.0
         self._hover = False
         self._selected = False
+        self._drop_hover = False
         self.setMinimumSize(96, 76)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setCursor(Qt.PointingHandCursor)
@@ -91,6 +92,9 @@ class KeyButton(QPushButton):
         self.icon_label = QLabel(self)
         self.icon_label.setAlignment(Qt.AlignCenter)
         self.icon_label.setFixedSize(36, 36)
+        # Decorative children never swallow drag/drop events aimed at the key.
+        self.icon_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self.icon_label, 0, Qt.AlignHCenter)
         layout.addSpacing(4)
         self.text_label = QLabel(self)
@@ -98,6 +102,8 @@ class KeyButton(QPushButton):
         self.text_label.setMinimumWidth(0)
         self.text_label.setSizePolicy(QSizePolicy.Ignored,
                                       QSizePolicy.Preferred)
+        self.text_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.text_label.setStyleSheet(
             "color: #E4E4E7; font-size: 11px; background: transparent;")
         layout.addWidget(self.text_label, 0)
@@ -147,6 +153,14 @@ class KeyButton(QPushButton):
 
     def set_selected(self, selected):
         self._selected = bool(selected)
+        self.update()
+
+    def set_drop_hover(self, on):
+        """Accent frame while a library item hovers over this key."""
+        on = bool(on)
+        if self._drop_hover == on:
+            return
+        self._drop_hover = on
         self.update()
 
     def flash(self):
@@ -228,6 +242,8 @@ class KeyButton(QPushButton):
 
         if self._selected:
             pen = QPen(accent, 1.6)
+        elif self._drop_hover:
+            pen = QPen(accent, 2.4)
         elif self._flash and self._flash_level > 0.01:
             flash_pen = QColor(accent)
             flash_pen.setAlpha(int(70 + 185 * self._flash_level))
@@ -300,24 +316,45 @@ class KeypadGrid(QWidget):
         if char in self.buttons:
             self.buttons[char].set_selected(True)
 
+    def _drop_child(self, event):
+        """Key under the cursor for this drag position (may be None)."""
+        child = self.childAt(event.position().toPoint())
+        return child if isinstance(child, KeyButton) else None
+
+    def _set_drop_target(self, button):
+        previous = getattr(self, "_drop_target", None)
+        if previous is button:
+            return
+        if previous is not None:
+            previous.set_drop_hover(False)
+        self._drop_target = button
+        if button is not None:
+            button.set_drop_hover(True)
+
     def dragEnterEvent(self, event):  # noqa: N802 - Qt naming
         if event.mimeData().hasFormat(MIME_ENTRY):
             event.acceptProposedAction()
+            self._set_drop_target(self._drop_child(event))
 
     def dragMoveEvent(self, event):  # noqa: N802 - Qt naming
         if event.mimeData().hasFormat(MIME_ENTRY):
             event.acceptProposedAction()
+            self._set_drop_target(self._drop_child(event))
+
+    def dragLeaveEvent(self, event):  # noqa: N802 - Qt naming
+        self._set_drop_target(None)
 
     def dropEvent(self, event):  # noqa: N802 - Qt naming
+        self._set_drop_target(None)
         if not event.mimeData().hasFormat(MIME_ENTRY):
             return
         try:
             payload = json.loads(bytes(event.mimeData().data(MIME_ENTRY)).decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             return
-        child = self.childAt(event.position().toPoint())
-        if isinstance(child, KeyButton):
-            self.entry_dropped.emit(child.char, payload)
+        button = self._drop_child(event)
+        if isinstance(button, KeyButton):
+            self.entry_dropped.emit(button.char, payload)
             event.acceptProposedAction()
 
 
@@ -473,96 +510,70 @@ class DisplayPreview(QWidget):
             halo.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 0))
             painter.fillRect(frame, halo)
 
-        header_base = _mix(QColor("#120C1C"), accent, 0.16)
-        header = QLinearGradient(QPointF(0, 0), QPointF(0, 15))
-        header_top = QColor(header_base)
-        header_top.setAlpha(235)
-        header_bottom = QColor(header_base)
-        header_bottom.setAlpha(120)
-        header.setColorAt(0.0, header_top)
-        header.setColorAt(1.0, header_bottom)
-        painter.fillRect(QRectF(0, 0, PANEL_W, 15), header)
-        line_color = QColor(accent)
-        line_color.setAlpha(95)
-        painter.setPen(QPen(line_color, 1))
-        painter.drawLine(QPointF(0, 15), QPointF(PANEL_W, 15))
+        # LIVE / OFFLINE dot next to the MODE caption (firmware drawStatusField).
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(theme.OK if self.live else theme.DIM))
+        painter.drawEllipse(QPointF(204, 48), 2.2, 2.2)
 
-        painter.setFont(self._font(8, True))
-        painter.setPen(QColor("#EDE9FE"))
-        painter.drawText(11, 11, "FINTR DECK")
-
-        status_color = QColor(theme.OK if self.live else theme.DIM)
-        status_text = "LIVE" if self.live else "OFFLINE"
-        status_font = self._font(7, True)
-        painter.setFont(status_font)
-        metrics = QFontMetrics(status_font)
-        text_w = metrics.horizontalAdvance(status_text)
-        dot_x = PANEL_W - 14 - text_w
-        if self.live:
-            glow = QRadialGradient(QPointF(dot_x, 7.5), 9)
-            glow.setColorAt(0.0, QColor(16, 185, 129, 120))
-            glow.setColorAt(1.0, QColor(16, 185, 129, 0))
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(glow)
-            painter.drawEllipse(QPointF(dot_x, 7.5), 9, 9)
-            painter.setBrush(status_color)
-            painter.drawEllipse(QPointF(dot_x, 7.5), 2.4, 2.4)
-        else:
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(status_color)
-            painter.drawEllipse(QPointF(dot_x, 7.5), 2.2, 2.2)
-        painter.setPen(status_color)
-        painter.drawText(
-            QRectF(dot_x + 5, 0, text_w + 2, 15),
-            Qt.AlignVCenter | Qt.AlignLeft, status_text)
-
-        def draw_ring(cx, cy, fill, text, label):
-            track = QRectF(cx - 14, cy - 14, 28, 28)
+        def draw_gauge(cx, fill, text, label):
+            # 270 deg arc from lower-left through the top to lower-right,
+            # matching firmware renderChrome()/drawRingField().
+            ring = QRectF(cx - 25, 42 - 25, 50, 50)
             painter.setBrush(Qt.NoBrush)
-            painter.setPen(QPen(QColor("#2A2A33"), 3, Qt.SolidLine, Qt.RoundCap))
-            painter.drawEllipse(track.adjusted(1.6, 1.6, -1.6, -1.6))
+            painter.setPen(QPen(QColor("#2A2A33"), 4, Qt.SolidLine, Qt.FlatCap))
+            painter.drawArc(ring, 225 * 16, -270 * 16)
 
             fill = int(max(0, min(100, fill)))
-            span = int(fill * 3.6)
-            arc_rect = track.adjusted(1.6, 1.6, -1.6, -1.6)
-            if span:
+            if fill:
+                span = -int(270 * 16 * fill / 100)
                 glow_color = QColor(accent)
-                glow_color.setAlpha(60)
-                painter.setPen(QPen(glow_color, 6, Qt.SolidLine, Qt.RoundCap))
-                painter.drawArc(arc_rect, 90 * 16, -span * 16)
-                painter.setPen(QPen(QColor(theme.ACCENT), 2.6,
-                                    Qt.SolidLine, Qt.RoundCap))
-                painter.drawArc(arc_rect, 90 * 16, -span * 16)
+                glow_color.setAlpha(70)
+                painter.setPen(QPen(glow_color, 9, Qt.SolidLine, Qt.FlatCap))
+                painter.drawArc(ring, 225 * 16, span)
+                painter.setPen(QPen(QColor(theme.ACCENT), 4,
+                                    Qt.SolidLine, Qt.FlatCap))
+                painter.drawArc(ring, 225 * 16, span)
 
             painter.setFont(self._font(7, True))
             painter.setPen(QColor(theme.ACCENT_SOFT))
-            painter.drawText(QRectF(cx - 16, cy - 25, 32, 8),
+            painter.drawText(QRectF(cx - 24, 0, 48, 9),
                              Qt.AlignHCenter | Qt.AlignVCenter, label)
 
             text = str(text)
-            px = 14 if len(text) <= 2 else (11 if len(text) == 3
-                                            else (10 if len(text) == 4 else 8))
-            painter.setFont(self._font(px, True))
+            if text == "MUTE":
+                painter.setFont(self._font(7, True))
+                painter.setPen(QColor(theme.MUTED))
+                painter.drawText(QRectF(cx - 20, 33, 40, 18),
+                                 Qt.AlignCenter, text)
+                return
+
+            digits = text[:-1] if text.endswith("%") else text
+            has_pct = text.endswith("%")
+            painter.setFont(self._font(13, True))
             painter.setPen(QColor("#F4F4F5"))
-            painter.drawText(QRectF(cx - 16, cy - 8, 32, 16),
-                             Qt.AlignCenter, text)
+            painter.drawText(QRectF(cx - 21, 33, 36, 18),
+                             Qt.AlignHCenter | Qt.AlignVCenter, digits)
+            if has_pct:
+                painter.setFont(self._font(6, True))
+                painter.setPen(QColor(theme.ACCENT_SOFT))
+                painter.drawText(QRectF(cx + 11, 42, 8, 8),
+                                 Qt.AlignHCenter | Qt.AlignVCenter, "%")
 
-        draw_ring(74, 41, self.meter1[0], self.meter1[1], "E1")
-        draw_ring(210, 41, self.meter2[0], self.meter2[1], "E2")
+        draw_gauge(34, self.meter1[0], self.meter1[1], "E1")
+        draw_gauge(250, self.meter2[0], self.meter2[1], "E2")
 
-        # Telemetry CPU | GPU | RAM, centered between the encoder rings.
-        centers = (108, 142, 176)
+        # Telemetry CPU | GPU | RAM, three 46 px columns (72..210).
+        centers = (95, 141, 187)
         labels = ("CPU", "GPU", "RAM")
         painter.setFont(self._font(6, True))
-        painter.setPen(QColor(theme.MUTED))
+        painter.setPen(QColor(theme.ACCENT_SOFT))
         for cx, label in zip(centers, labels):
-            painter.drawText(QRectF(cx - 11, 21, 22, 6),
+            painter.drawText(QRectF(cx - 22, 0, 44, 9),
                              Qt.AlignHCenter | Qt.AlignVCenter, label)
-        value_font = self._font(9, True)
-        painter.setFont(value_font)
         for cx, value in zip(centers, self.telemetry):
+            painter.setFont(self._font(11, True))
             painter.setPen(QColor(theme.TEXT))
-            painter.drawText(QRectF(cx - 12, 29, 24, 11),
+            painter.drawText(QRectF(cx - 20, 11, 40, 15),
                              Qt.AlignHCenter | Qt.AlignVCenter,
                              "--%" if value is None else "%d%%" % value)
         for cx, value in zip(centers, self.telemetry):
@@ -574,51 +585,35 @@ class DisplayPreview(QWidget):
                 err = QColor(theme.ERR)
                 bar_color = _mix(accent, warn, t * 2) if t < 0.5 \
                     else _mix(warn, err, (t - 0.5) * 2)
-            track = QRectF(cx - 11, 44, 22, 3)
+            track = QRectF(cx - 20, 33, 40, 4)
             track_path = QPainterPath()
-            track_path.addRoundedRect(track, 1.5, 1.5)
+            track_path.addRoundedRect(track, 2, 2)
             painter.fillPath(track_path, QColor("#23232E"))
             if fill:
-                bar = QRectF(cx - 11, 44, 22.0 * fill / 100.0, 3)
+                bar = QRectF(cx - 20, 33, 40.0 * fill / 100.0, 4)
                 if bar.width() >= 2:
                     bar_path = QPainterPath()
-                    bar_path.addRoundedRect(bar, 1.5, 1.5)
+                    bar_path.addRoundedRect(bar, 2, 2)
                     painter.fillPath(bar_path, bar_color)
 
         painter.setFont(self._font(7, True))
         painter.setPen(QColor(theme.ACCENT_SOFT))
-        painter.drawText(QRectF(PANEL_W / 2 - 30, 52, 60, 8),
-                         Qt.AlignHCenter | Qt.AlignVCenter, "MODE")
+        painter.drawText(QRectF(72, 43, 30, 9),
+                         Qt.AlignLeft | Qt.AlignVCenter, "MODE")
 
         mode_glow_color = QColor(accent)
         mode_glow_color.setAlpha(60)
-        mode_glow = QRadialGradient(QPointF(PANEL_W / 2, 69), 36)
+        mode_glow = QRadialGradient(QPointF(141, 59), 56)
         mode_glow.setColorAt(0.0, mode_glow_color)
         mode_glow.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 0))
         painter.setPen(Qt.NoPen)
         painter.setBrush(mode_glow)
-        painter.drawEllipse(QPointF(PANEL_W / 2, 69), 36, 18)
+        painter.drawEllipse(QPointF(141, 59), 56, 16)
 
         painter.setFont(self._font(13, True))
         painter.setPen(QColor(theme.ACCENT))
-        painter.drawText(QRectF(PANEL_W / 2 - 50, 61, 100, 14),
+        painter.drawText(QRectF(72, 50, 140, 20),
                          Qt.AlignCenter, self.profile)
-
-        level = self._flash_level
-        if level > 0.01 and self._flash_key:
-            chip_text = "KEY %s" % self._flash_key
-            chip_font = self._font(7, True)
-            painter.setFont(chip_font)
-            chip_metrics = QFontMetrics(chip_font)
-            chip_w = chip_metrics.horizontalAdvance(chip_text) + 12
-            chip = QRectF(PANEL_W / 2 - chip_w / 2, 2.5, chip_w, 10)
-            chip_path = QPainterPath()
-            chip_path.addRoundedRect(chip, 4, 4)
-            chip_fill = QColor(accent)
-            chip_fill.setAlpha(int(170 * level))
-            painter.fillPath(chip_path, chip_fill)
-            painter.setPen(QColor(theme.TEXT))
-            painter.drawText(chip, Qt.AlignCenter, chip_text)
 
         painter.restore()
 
@@ -783,15 +778,19 @@ class AudioPill(QFrame):
         else:
             self.value.setText("%d%%%s" % (master, "  mute" if muted else ""))
         self.bar.set_value(master, bool(muted))
-        if app_percent is None:
+        missing = app_percent is None
+        if missing != getattr(self, "_app_missing", None):
+            self._app_missing = missing
+            # Style only on state change: setStyleSheet per snapshot repaints.
+            self.app_label.setStyleSheet(
+                "color: %s; font-size: 10px;"
+                % (theme.ERR if missing else theme.MUTED)
+            )
+        if missing:
             self.app_label.setText("%s  --" % (app_name or "app"))
         else:
             self.app_label.setText("%s  %d%%%s" % (
                 app_name or "app", app_percent, "  mute" if app_muted else ""))
-        self.app_label.setStyleSheet(
-            "color: %s; font-size: 10px;"
-            % (theme.ERR if app_percent is None else theme.MUTED)
-        )
 
 
 class EncoderCard(QFrame):
@@ -800,7 +799,7 @@ class EncoderCard(QFrame):
     entry_dropped = Signal(object)
 
     def __init__(self, enc_id, title, parent=None, tabs=None,
-                 accept_drops=False):
+                 accept_drops=False, subtitle=""):
         super().__init__(parent)
         self.enc_id = enc_id
         self.setObjectName("inner")
@@ -809,46 +808,66 @@ class EncoderCard(QFrame):
         layout.setContentsMargins(14, 10, 14, 12)
         layout.setSpacing(8)
 
-        top = QHBoxLayout()
+        # Fixed-height header row (32 px): title + tabs left, pos right - both
+        # encoder cards share the exact same top plane.
+        header = QWidget()
+        header.setFixedHeight(32)
+        top = QHBoxLayout(header)
+        top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(6)
+        top.setAlignment(Qt.AlignTop)
         self.title_label = QLabel(theme.caption(title))
+        self.title_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         top.addWidget(self.title_label)
         self._tabs = None
         if tabs:
-            self._tabs = SegmentedControl()
+            self._tabs = SegmentedControl(compact=True)
             self._tabs.set_names(tabs, 0)
             self._tabs.changed.connect(self._on_tab)
             top.addWidget(self._tabs)
         top.addStretch(1)
         self.pos_label = QLabel("pos 0")
         self.pos_label.setStyleSheet("color: %s; font-size: 10px;" % theme.DIM)
-        top.addWidget(self.pos_label)
-        layout.addLayout(top)
+        self.pos_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        top.addWidget(self.pos_label, 0, Qt.AlignVCenter)
+        layout.addWidget(header, 0, Qt.AlignTop)
 
         body = QWidget()
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(0, 0, 0, 0)
         body_layout.setSpacing(8)
 
-        self.target_label = QLabel("")
+        # Fixed-height (18 px) subtitle plane - same on both cards so the
+        # percent row, slider and buttons line up pixel-for-pixel.
+        self.target_label = QLabel(subtitle)
         self.target_label.setStyleSheet(
-            "color: %s; font-size: 10px;" % theme.MUTED)
-        self.target_label.setWordWrap(True)
-        self.target_label.hide()
+            "color: %s; font-size: 10px;" % theme.DIM)
+        self.target_label.setFixedHeight(18)
+        self.target_label.setWordWrap(False)
+        self.target_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         body_layout.addWidget(self.target_label)
 
         row = QHBoxLayout()
         row.setSpacing(8)
         self.percent_label = QLabel("--")
         self.percent_label.setStyleSheet(theme.mono_style(24, theme.TEXT, bold=True))
+        self.percent_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         row.addWidget(self.percent_label)
         self.state_label = QLabel("no session")
         self.state_label.setStyleSheet("color: %s; font-size: 11px;" % theme.DIM)
+        self.state_label.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         row.addWidget(self.state_label, 0, Qt.AlignBottom)
         row.addStretch(1)
         body_layout.addLayout(row)
 
         self.bar = VolumeBar()
+        self.bar.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         body_layout.addWidget(self.bar)
 
         bottom = QHBoxLayout()
@@ -870,6 +889,7 @@ class EncoderCard(QFrame):
         self.mute_btn.clicked.connect(self.switch.emit)
         bottom.addWidget(self.mute_btn)
         body_layout.addLayout(bottom)
+        body_layout.addStretch(1)     # content sticks to the top plane
         self._last_percent = None
 
         if self._tabs is not None:
@@ -895,9 +915,13 @@ class EncoderCard(QFrame):
         self._stack.addWidget(widget)
 
     def set_target(self, text):
-        """Subtitle under the title: controlled app / function."""
-        self.target_label.setText(text or "")
-        self.target_label.setVisible(bool(text))
+        """Subtitle under the title: controlled app / function (never hides -
+        the 18 px plane keeps both cards aligned in every mode)."""
+        text = (text or "").strip()
+        if self.target_label.text() == text:
+            return
+        self.target_label.setText(text)
+        self.target_label.setToolTip(text)
 
     # ---- drag & drop (App library entry) --------------------------------
     def _set_drop_hover(self, on):
@@ -1019,12 +1043,16 @@ class SegmentedControl(QFrame):
     changed = Signal(int)
     add_requested = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, compact=False):
         super().__init__(parent)
         self.setObjectName("segmented")
+        if compact:
+            self.setProperty("compact", True)
+        self._compact = compact
         self._layout = QHBoxLayout(self)
-        self._layout.setContentsMargins(4, 4, 4, 4)
-        self._layout.setSpacing(4)
+        self._layout.setContentsMargins(3, 2, 3, 2) if compact \
+            else self._layout.setContentsMargins(4, 4, 4, 4)
+        self._layout.setSpacing(compact and 3 or 4)
         self._buttons = []
         self._current = 0
 
@@ -1040,6 +1068,8 @@ class SegmentedControl(QFrame):
             button.setObjectName("seg")
             button.setCheckable(True)
             button.setCursor(Qt.PointingHandCursor)
+            if self._compact:
+                button.setFixedHeight(22)
             button.clicked.connect(lambda _=False, i=index: self._select(i, True))
             self._layout.addWidget(button)
             self._buttons.append(button)

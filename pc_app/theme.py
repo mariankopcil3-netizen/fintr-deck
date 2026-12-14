@@ -173,6 +173,10 @@ QPushButton#seg:checked {
     border-color: %(accent)s;
     color: #FFFFFF;
 }
+QFrame#segmented[compact="true"] QPushButton#seg {
+    padding: 1px 9px;
+    font-size: 10px;
+}
 
 QLineEdit, QComboBox, QSpinBox {
     background: %(surface2)s;

@@ -845,6 +845,8 @@ class EntryDelegate(QStyledItemDelegate):
 
 
 class EntryList(QListWidget):
+    drag_finished = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("libraryList")
@@ -857,11 +859,23 @@ class EntryList(QListWidget):
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self.setItemDelegate(EntryDelegate(self))
+        self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._dragging = False
 
     def mimeData(self, items):  # noqa: N802 - Qt naming
         data = QMimeData()
         if items:
-            payload = items[0].data(Qt.UserRole)
+            payload = dict(items[0].data(Qt.UserRole) or {})
+            if not payload.get("action") and payload.get("exe"):
+                # Materialise the action eagerly: the drop target must not
+                # depend on list state that may change mid-drag.
+                payload["action"] = {
+                    "type": "app", "target": payload["exe"],
+                    "mode": "auto",
+                    "process": os.path.basename(payload["exe"]),
+                    "exe": payload["exe"],
+                }
             data.setData(MIME_ENTRY, json.dumps(payload).encode("utf-8"))
             data.setText(payload.get("name", ""))
         return data
@@ -874,7 +888,12 @@ class EntryList(QListWidget):
         drag.setMimeData(self.mimeData([item]))
         drag.setPixmap(self._pill(item))
         drag.setHotSpot(QPoint(16, 18))
-        drag.exec(Qt.CopyAction)
+        self._dragging = True
+        try:
+            drag.exec(Qt.CopyAction)
+        finally:
+            self._dragging = False
+            self.drag_finished.emit()
 
     def _pill(self, item):
         payload = item.data(Qt.UserRole) or {}
@@ -928,6 +947,7 @@ class AppLibraryPanel(QFrame):
         self._show_unknown = False
         self._scanning = False
         self._rescan = False
+        self._pending_populate = False
         self.scan_ready.connect(self._on_scan_ready)
 
         layout = QVBoxLayout(self)
@@ -945,6 +965,10 @@ class AppLibraryPanel(QFrame):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Hledat aplikaci\u2026")
         self.search.setClearButtonEnabled(True)
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(130)
+        self._search_timer.timeout.connect(self._apply_search)
         self.search.textChanged.connect(self._on_search)
         layout.addWidget(self.search)
 
@@ -954,6 +978,7 @@ class AppLibraryPanel(QFrame):
         layout.addWidget(self.segment, 0, Qt.AlignLeft)
 
         self.list = EntryList()
+        self.list.drag_finished.connect(self._on_drag_finished)
         self.list.itemDoubleClicked.connect(self._assign_item)
         layout.addWidget(self.list, 1)
 
@@ -1000,15 +1025,26 @@ class AppLibraryPanel(QFrame):
             self._rescan = False
             self._scan()
 
+    def _on_drag_finished(self):
+        if self._pending_populate:
+            self._populate()
+
     def _on_mode(self, index):
         self._mode = index
         self._populate()
 
     def _on_search(self, text):
         self._query = (text or "").strip().lower()
+        self._search_timer.start()          # debounce: no rebuild per keystroke
+
+    def _apply_search(self):
         self._populate()
 
     def _populate(self):
+        if self.list._dragging:             # never rebuild under an active drag
+            self._pending_populate = True
+            return
+        self._pending_populate = False
         entries = self._apps if self._mode == 0 else self._system
         if self._mode == 0 and not self._show_unknown:
             entries = [e for e in entries if entry_visible(e, False)]

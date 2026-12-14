@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 *.pyo
+.venv/
 
 # --- build outputs ------------------------------------------------------
 build/
@@ -17,6 +18,8 @@ pc_app/bindings.json
 pc_app/bindings.backup-*.json
 pc_app/settings.json
 pc_app/assets/wallpapers/custom/
+# runtime RGB565 cache generated next to built-in PNG wallpapers
+pc_app/assets/wallpapers/*.bin
 
 # --- firmware release scratch (dated .bin + .md5 stay in the repo) -------
 firmware/release/firmware.bin
