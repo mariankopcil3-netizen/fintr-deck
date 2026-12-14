@@ -1,5 +1,40 @@
 # Changelog
 
+## v1.2.0 (2026-12-15)
+
+### Ikona a vzhled
+- Nová ikona podle Bulbosaur fan-artu (multi-size `.ico` 16–256 px; malé
+  velikosti používají výřez na obličej, aby byla čitelná v taskbaru/tray).
+- Verze aplikace se zobrazuje v titulku okna, tray tooltipu a v Nastavení.
+
+### Instalátor
+- `FintrDeck-Setup-1.2.0.exe` (Inno Setup, čeština): per-user instalace bez
+  admina do `%LOCALAPPDATA%\Programs\FintrDeck`, zástupce na ploše a ve Start
+  menu, volitelný autostart, zkratky „Flash firmware (ESP32)“, quick start a
+  schéma zapojení, odinstalátor.
+- `build_installer.ps1` sestaví aplikaci, instalátor, `.sha256` a spustí
+  privacy/security audit.
+
+### Data a soukromí
+- `bindings.json` se přesunul do `%APPDATA%\KeypadApp\` (starší soubor se při
+  prvním spuštění automaticky migruje; update/odinstalace nastavení nesmaže).
+- Atomický zápis konfigurace (tmp + replace), bezpečnější chybový stav při
+  poškozeném JSON.
+- Automatický audit `tools/audit_bundle.py` kontroluje release balíčky a
+  instalátor na osobní cesty, jména, tokeny a uživatelské soubory; dokumentace
+  v `docs/SECURITY.md`.
+- Z repozitáře odstraněn `FintrDeck.spec` s absolutní cestou; licence bez
+  osobního jména.
+- Firmware binárky i starší release zipy prověřeny – neobsahují osobní data.
+
+### Knihovna aplikací
+- Robustnější scan: selhání jednoho zdroje (registry / Start Menu / Store /
+  běžící procesy) už neshodí celý scan; diagnostika se ukládá pro Rescue.
+- Soukromý Rescue režim (aktivní jen s `%APPDATA%\KeypadApp\rescue.flag`):
+  export diagnostiky scanu do JSON, ruční přidání/odebrání `.exe` (uloží se do
+  `manual_apps.json` a vždy se zobrazí v knihovně), vynucený rescan.
+  Aktivace: `Ctrl+Alt+Shift+R` nebo `--rescue`; veřejně nezdokumentováno.
+
 ## v1.1.0 (2026-12-14)
 
 ### PC konzole

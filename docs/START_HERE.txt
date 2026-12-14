@@ -1,8 +1,8 @@
 FINTR DECK - QUICK START
 ========================
 
-Co je v teto slozce
--------------------
+Co je v teto slozce (portable zip)
+----------------------------------
   FintrDeck.exe            PC konzole (Windows 10/11 x64, prenosna - nic neinstaluje)
   _internal\               knihovny a assety aplikace (nemenit)
   firmware.bin             firmware pro ESP32 (PlatformIO export)
@@ -10,9 +10,17 @@ Co je v teto slozce
   flash_firmware.ps1       to same z PowerShellu / s parametry
   wiring.svg               zapojeni vsech pinu (ESP32, displej, matice, enkodery)
 
+Instalator (doporuceno)
+-----------------------
+Stahni FintrDeck-Setup-1.2.0.exe a spust - nainstaluje se jen pro aktualniho
+uzivatele (bez admina) do %LOCALAPPDATA%\Programs\FintrDeck, vytvori zkratky
+na plose a v Start menu, prida Start Menu -> Flash firmware (ESP32) a
+odinstalator. Nastaveni v %APPDATA%\KeypadApp zustane i po odinstalaci.
+
 1) Spust aplikaci
 -----------------
-Rozbal tuto slozku nekam, kam maji zapis (napr. C:\FintrDeck) a spust FintrDeck.exe.
+Portable: rozbal tuto slozku nekam, kam maji zapis (napr. C:\FintrDeck) a spust FintrDeck.exe.
+Instalator: spust FintrDeck ze Start menu nebo z plochy.
 Bez pripojeneho hardware nabehne simulacni rezim a automaticky se spusti pruvodce.
 
 2) Nahraj firmware do ESP32
@@ -34,12 +42,20 @@ Pozn.: flashuje se na adresu 0x1000 (Arduino/PlatformIO bootloader + aplikace).
 3. Pretahni aplikaci z knihovny na klavesu - binding se hned ulozi.
 4. E1 = systemova hlasitost, E2 = hlasitost aplikace / scroll / zoom / hotkey (Nastaveni).
 
+Kde jsou data a co aplikace dela s siti
+---------------------------------------
+* Nastaveni (bindings.json), rucni override a cache tapet: %APPDATA%\KeypadApp\
+  (muzes zalohovat nebo smazat; aplikace si je vytvori znovu)
+* Aplikace NEMA zadnou telemetrii, reklamy, auto-update ani odesilani dat.
+  Jedine, co dela mimo tento PC, je spusteni aplikaci/URL, ktere ji sam priradis.
+* Vse bezi offline; zadne uctu, tokeny ani klice se nikam neukladaji.
+
 Reseni problemu
 ---------------
 * Port se nenajde: zkontroluj USB kabel, ovladac CP210x/CH340; port lze vynutit: FintrDeck.exe --port COM7
 * Deska se neflashuje: pri startu drz tlacitko BOOT, zkus pomalejsi rychlost nebo jiny USB kabel
-* Aplikace negeneruje tapety do _internal: rozbal ji mimo Program Files
-* Konfigurace: bindings.json se vytvori vedle FintrDeck.exe pri prvnim spusteni
+* Aplikace bezici z chranene slozky (Program Files): pouzij instalator nebo portable zip do vlastni slozky
 * Vse offline / test bez HW: FintrDeck.exe --dry-run --demo
+* Verze: FintrDeck.exe --version
 
 Vice: https://github.com/mariankopcil3-netizen/fintr-deck

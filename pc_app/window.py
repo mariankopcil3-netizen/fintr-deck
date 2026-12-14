@@ -7,7 +7,7 @@ import time
 
 from PySide6.QtCore import (QEasingCurve, QObject, QPropertyAnimation, Qt,
                             QTimer, Signal)
-from PySide6.QtGui import QColor, QIcon, QPixmap
+from PySide6.QtGui import QColor, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
                                QFormLayout, QFrame, QGraphicsOpacityEffect,
                                QHBoxLayout, QInputDialog,
@@ -19,9 +19,11 @@ import actions
 import config
 import design_frame
 import protocol
+import rescue
 import telemetry
 import theme
 import tour
+from version import APP_NAME, APP_VERSION
 from calibration_wizard import CalibrationWizard
 from app_library import AppLibraryPanel, icon_for_exe
 from e2_config import E2ConfigPanel
@@ -491,7 +493,11 @@ class SettingsDialog(QDialog):
 
         layout.addStretch(1)
         close_row = QHBoxLayout()
-        close_row.addStretch(1)
+        version_label = QLabel(
+            "%s v%s \u00b7 data: %s" % (APP_NAME, APP_VERSION, config.CONFIG_PATH))
+        version_label.setStyleSheet("color: %s; font-size: 9px;" % theme.DIM)
+        version_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        close_row.addWidget(version_label, 1)
         close_btn = QPushButton("Zav\u0159\u00edt")
         close_btn.clicked.connect(self.accept)
         close_row.addWidget(close_btn)
@@ -596,7 +602,7 @@ class HotkeyDialog(QDialog):
 class MainWindow(QMainWindow):
     def __init__(self, args):
         super().__init__()
-        self.setWindowTitle("Fintr Deck \u2014 Macro Pad Console")
+        self.setWindowTitle("%s %s \u2014 Macro Pad Console" % (APP_NAME, APP_VERSION))
         self.resize(1440, 900)
         self.setMinimumSize(1080, 760)
 
@@ -671,6 +677,15 @@ class MainWindow(QMainWindow):
         self.tour = tour.TourOverlay(self)
         self.tour.closed.connect(self._on_tour_closed)
         self._tour_autostart_done = False
+
+        # Private diagnostics shortcut (only active with rescue.flag present).
+        self._rescue_shortcut = None
+        if rescue.rescue_enabled():
+            self._rescue_shortcut = QShortcut(
+                QKeySequence("Ctrl+Alt+Shift+R"), self)
+            self._rescue_shortcut.activated.connect(self.open_rescue)
+        if getattr(args, "rescue", False) and rescue.rescue_enabled():
+            QTimer.singleShot(700, self.open_rescue)
 
         if getattr(args, "demo", False):
             self.set_dry_run(True)
@@ -1097,6 +1112,19 @@ class MainWindow(QMainWindow):
 
     def _open_settings(self):
         SettingsDialog(self).exec()
+
+    def open_rescue(self):
+        """Private Rescue / Diagnostics dialog (requires rescue.flag)."""
+        if not rescue.rescue_enabled():
+            return
+        if getattr(self, "_rescue_dialog", None) is not None:
+            try:
+                self._rescue_dialog.close()
+            except RuntimeError:
+                pass
+        self._rescue_dialog = rescue.RescueDialog(self)
+        self._rescue_dialog.show()
+        self._rescue_dialog.raise_()
 
     # -------------------------------------------------------------- tour
     def open_calibration(self):

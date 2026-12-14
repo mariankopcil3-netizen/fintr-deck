@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
 
 from window import MainWindow
 import theme
+from version import APP_NAME, APP_VERSION
 
 ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "assets", "app_icon.ico")
@@ -35,6 +36,9 @@ def main():
     parser.add_argument("--baud", type=int, help="baud rate (default 115200)")
     parser.add_argument("--dry-run", action="store_true", help="log actions instead of executing them")
     parser.add_argument("--demo", action="store_true", help="cycle simulated events for a quick check")
+    parser.add_argument("--rescue", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--version", action="version",
+                        version="%s %s" % (APP_NAME, APP_VERSION))
     args = parser.parse_args()
 
     if sys.platform == "win32":
@@ -46,7 +50,8 @@ def main():
             pass
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Fintr Deck")
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(APP_VERSION)
     app.setQuitOnLastWindowClosed(True)
     theme.apply(app)
 
@@ -68,7 +73,7 @@ def main():
     quit_action.triggered.connect(app.quit)
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
-    tray.setToolTip("Fintr Deck")
+    tray.setToolTip("%s %s" % (APP_NAME, APP_VERSION))
     tray.show()
 
     sys.exit(app.exec())

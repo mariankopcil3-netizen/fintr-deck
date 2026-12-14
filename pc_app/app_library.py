@@ -4,9 +4,11 @@ searchable list widget that supports click-to-assign and drag & drop."""
 
 import json
 import os
+import platform
 import re
 import subprocess
 import threading
+import time
 import winreg
 from pathlib import Path
 
@@ -20,8 +22,12 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileIconProvider, QFrame,
                                QListWidgetItem, QStyle, QStyledItemDelegate,
                                QVBoxLayout)
 
+import config
 import theme
+from version import APP_VERSION
 from widgets import MIME_ENTRY, SegmentedControl
+
+MANUAL_APPS_PATH = config.APP_DATA_DIR / "manual_apps.json"
 
 _ICON_PROVIDER = None
 _ICON_CACHE = {}
@@ -612,7 +618,8 @@ def _primary_score(entry, group_key):
         match = 2
     else:
         match = 3
-    return (1 if entry.get("is_hidden") else 0,
+    return (0 if entry.get("manual") else 1,
+            1 if entry.get("is_hidden") else 0,
             1 if _stem_is_aux(exe) else 0,
             0 if entry.get("menu") or entry.get("registry") else 1,
             level, match, len(name), len(os.path.basename(exe)))
@@ -654,19 +661,102 @@ def _is_profile_noise(entry):
     )
 
 
-def scan_installed_apps(show_unknown=False):
-    """Merge registry, Start Menu, per-user installs, App Paths, Store apps and
-    running processes. Entries pointing at the same install folder are grouped:
-    one primary app stays visible, its modules/helpers become `is_secondary`
-    (shown only when `show_unknown` is enabled)."""
+# ---------------------------------------------------------------------------
+# Manual app overrides (Rescue mode - private, not exposed in the normal UI)
+# ---------------------------------------------------------------------------
+def load_manual_apps():
+    try:
+        rows = json.loads(MANUAL_APPS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    entries = []
+    if not isinstance(rows, list):
+        return entries
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        exe = str(row.get("exe") or "").strip()
+        if not exe or not os.path.isfile(exe):
+            continue
+        name = str(row.get("name") or "").strip() or os.path.splitext(
+            os.path.basename(exe))[0]
+        entries.append({"name": name, "exe": exe, "kind": "app",
+                        "manual": True})
+    return entries
+
+
+def _save_manual_apps(entries):
+    MANUAL_APPS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    rows = [{"name": e.get("name", ""), "exe": e.get("exe", "")}
+            for e in entries if e.get("exe")]
+    tmp = MANUAL_APPS_PATH.with_name(MANUAL_APPS_PATH.name + ".tmp")
+    tmp.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, MANUAL_APPS_PATH)
+
+
+def add_manual_app(path, name=None):
+    """Persist a user-picked .exe so it always shows up in the library."""
+    exe = os.path.abspath(os.path.expanduser(str(path)))
+    if not os.path.isfile(exe):
+        raise ValueError("Soubor neexistuje: %s" % exe)
+    if not exe.lower().endswith(".exe"):
+        raise ValueError("Vyber .exe soubor.")
+    entries = load_manual_apps()
+    for entry in entries:
+        if entry["exe"].lower() == exe.lower():
+            if name:
+                entry["name"] = name
+            _save_manual_apps(entries)
+            return entry
+    label = (name or "").strip() or _pretty_name(
+        {"name": os.path.splitext(os.path.basename(exe))[0], "exe": exe})
+    entry = {"name": label, "exe": exe, "kind": "app", "manual": True}
+    entries.append(entry)
+    _save_manual_apps(entries)
+    return entry
+
+
+def remove_manual_app(exe):
+    target = os.path.abspath(str(exe or "")).lower()
+    entries = load_manual_apps()
+    kept = [e for e in entries if e["exe"].lower() != target]
+    if len(kept) != len(entries):
+        _save_manual_apps(kept)
+        return True
+    return False
+
+
+def scan_installed_apps(show_unknown=False, report=None):
+    """Merge registry, Start Menu, per-user installs, App Paths, Store apps,
+    running processes and manual overrides. Entries pointing at the same
+    install folder are grouped: one primary app stays visible, its
+    modules/helpers become `is_secondary` (shown only with show_unknown).
+    If `report` is a dict it is filled with scan diagnostics."""
     merged = {}
-    sources = (
-        _registry_apps(), _start_menu_links(), _user_install_apps(),
-        _app_paths(), _running_apps(), _store_apps(),
+    source_defs = (
+        ("registry", _registry_apps),
+        ("start_menu", _start_menu_links),
+        ("user_install", _user_install_apps),
+        ("app_paths", _app_paths),
+        ("running", _running_apps),
+        ("store", _store_apps),
+        ("manual", load_manual_apps),
     )
-    for source in sources:
-        for entry in source:
-            if _is_aux_entry(entry) or _is_system_entry(entry) or entry.get("alias"):
+    counts = {}
+    errors = {}
+    for label, func in source_defs:
+        try:
+            source = func()
+        except Exception as exc:  # noqa: BLE001 - one broken source must not kill the scan
+            source = []
+            errors[label] = "%s: %s" % (type(exc).__name__, exc)
+        counts[label] = len(source)
+        for raw_entry in source:
+            entry = dict(raw_entry)
+            if not entry.get("manual") and (
+                    _is_aux_entry(entry) or _is_system_entry(entry)
+                    or entry.get("alias")):
                 entry["is_hidden"] = True
             key = (entry.get("exe") or "").lower()
             if not key:
@@ -679,7 +769,11 @@ def scan_installed_apps(show_unknown=False):
                 existing["name"] = entry["name"]
             if entry.get("running"):
                 existing["running"] = True
-            if entry.get("is_hidden"):
+            if entry.get("manual"):
+                existing["manual"] = True
+                existing["name"] = entry["name"]
+                existing.pop("is_hidden", None)
+            if entry.get("is_hidden") and not existing.get("manual"):
                 existing["is_hidden"] = True
             for flag in ("menu", "registry"):
                 if entry.get(flag):
@@ -691,7 +785,9 @@ def scan_installed_apps(show_unknown=False):
     for entry in merged.values():
         entry["name"] = _pretty_name(entry)
         entry.pop("is_secondary", None)
-        if _is_profile_noise(entry):
+        if entry.get("manual"):
+            entry.pop("is_hidden", None)
+        elif _is_profile_noise(entry):
             entry["is_secondary"] = True
         groups.setdefault(_group_key(entry), []).append(entry)
 
@@ -713,7 +809,8 @@ def scan_installed_apps(show_unknown=False):
             unique[key] = entry
             continue
         better = min(other, entry,
-                     key=lambda e: (bool(e.get("is_secondary")),
+                     key=lambda e: (0 if e.get("manual") else 1,
+                                    bool(e.get("is_secondary")),
                                     len(e.get("exe") or "")))
         unique[key] = better
     entries = list(unique.values())
@@ -728,13 +825,51 @@ def scan_installed_apps(show_unknown=False):
     for entry in entries:
         entry.pop("menu", None)
         entry.pop("registry", None)
-    return entries[:900]
+    entries = entries[:900]
+
+    if report is not None:
+        def _flags(entry):
+            out = []
+            if entry.get("is_hidden"):
+                out.append("hidden")
+            if entry.get("is_secondary"):
+                out.append("secondary")
+            if entry.get("manual"):
+                out.append("manual")
+            if entry.get("running"):
+                out.append("running")
+            if entry.get("alias"):
+                out.append("alias")
+            return out
+        report.clear()
+        report.update({
+            "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "app_version": APP_VERSION,
+            "platform": platform.platform(),
+            "frozen": bool(getattr(__import__("sys"), "frozen", False)),
+            "config_path": str(config.CONFIG_PATH),
+            "manual_apps_path": str(MANUAL_APPS_PATH),
+            "source_counts": counts,
+            "errors": errors,
+            "final_count": len(entries),
+            "visible_count": sum(1 for e in entries if entry_visible(e, False)),
+            "hidden_count": sum(1 for e in entries if e.get("is_hidden")),
+            "secondary_count": sum(1 for e in entries if e.get("is_secondary")),
+            "manual_count": sum(1 for e in entries if e.get("manual")),
+            "entries": [{
+                "name": e.get("name", ""),
+                "exe": e.get("exe", ""),
+                "flags": _flags(e),
+                "visible": entry_visible(e, False),
+            } for e in entries],
+        })
+    return entries
 
 
 def entry_visible(entry, show_unknown):
     """Default App Library hides hidden (system/helper), secondary (module) and
-    non-.exe rows; the toggle reveals them."""
-    if show_unknown:
+    non-.exe rows; the toggle reveals them. Manual Rescue entries always show."""
+    if show_unknown or entry.get("manual"):
         return True
     if entry.get("is_hidden") or entry.get("is_secondary"):
         return False
@@ -935,12 +1070,13 @@ class EntryList(QListWidget):
 class AppLibraryPanel(QFrame):
     assign_requested = Signal(object)
     scan_finished = Signal()
-    scan_ready = Signal(object)
+    scan_ready = Signal(object, object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("card")
         self._apps = []
+        self._last_report = {}
         self._system = system_entries()
         self._mode = 0
         self._query = ""
@@ -1010,15 +1146,22 @@ class AppLibraryPanel(QFrame):
                          args=(self._show_unknown,), daemon=True).start()
 
     def _scan_worker(self, show_unknown):
+        report = {}
         try:
-            apps = scan_installed_apps(show_unknown=show_unknown)
-        except Exception:  # noqa: BLE001 - scanning must never break the UI
+            apps = scan_installed_apps(show_unknown=show_unknown, report=report)
+        except Exception as exc:  # noqa: BLE001 - scanning must never break the UI
             apps = []
-        self.scan_ready.emit(apps)
+            report = {"errors": {"scan": str(exc)}, "entries": []}
+        self.scan_ready.emit(apps, report)
 
-    def _on_scan_ready(self, apps):
+    def reload(self):
+        """Force a rescan (e.g. after adding a manual app in Rescue mode)."""
+        self._scan()
+
+    def _on_scan_ready(self, apps, report=None):
         self._scanning = False
         self._apps = apps
+        self._last_report = report or {}
         self._populate()
         self.scan_finished.emit()
         if self._rescan:

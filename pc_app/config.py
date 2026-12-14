@@ -17,9 +17,15 @@ import copy
 import json
 import os
 import re
+import shutil
+import sys
 from pathlib import Path
 
-CONFIG_PATH = Path(__file__).with_name("bindings.json")
+# User data lives in %APPDATA%\KeypadApp so updates/uninstalls never overwrite
+# bindings and the install folder can be read-only.
+APP_DATA_DIR = (Path(os.environ.get("APPDATA") or (Path.home() / ".keypadapp"))
+                / "KeypadApp")
+CONFIG_PATH = APP_DATA_DIR / "bindings.json"
 DEFAULT_BAUD = 115200
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -190,7 +196,35 @@ def _normalize(cfg):
     return cfg
 
 
-def load_config(path=CONFIG_PATH):
+def _legacy_config_paths():
+    """Old versions kept bindings.json next to the code / inside _internal."""
+    here = Path(__file__).resolve().parent
+    candidates = [here / "bindings.json",
+                  here.parent / "bindings.json"]
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates = [exe_dir / "bindings.json",
+                      exe_dir / "_internal" / "bindings.json"] + candidates
+    return candidates
+
+
+def _migrate_legacy_config():
+    if CONFIG_PATH.exists():
+        return
+    for old in _legacy_config_paths():
+        try:
+            if old.is_file() and old.resolve() != CONFIG_PATH.resolve():
+                CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(old, CONFIG_PATH)
+                return
+        except OSError:
+            continue
+
+
+def load_config(path=None):
+    if path is None:
+        path = CONFIG_PATH
+        _migrate_legacy_config()
     path = Path(path)
     if not path.exists():
         cfg = default_config()
@@ -204,11 +238,16 @@ def load_config(path=CONFIG_PATH):
     return _normalize(cfg)
 
 
-def save_config(cfg, path=CONFIG_PATH):
+def save_config(cfg, path=None):
+    if path is None:
+        path = CONFIG_PATH
     path = Path(path)
-    with path.open("w", encoding="utf-8") as fh:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
         json.dump(cfg, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
+    os.replace(tmp, path)
 
 
 _TARGET_EXTENSIONS = (".exe", ".lnk", ".bat", ".cmd", ".msc", ".url", ".com")

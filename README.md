@@ -10,24 +10,41 @@ Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
 
 ![Fintr Deck — PC konzole](docs/images/app-main.png)
 
-## Rychlý start (jen stáhnout a spustit)
+## Rychlý start
 
-1. **Stáhni** [nejnovější release](../../releases/latest) → `FintrDeck.zip`
-   (Windows 10/11 x64, přenosná složka — nic se neinstaluje).
-2. **Rozbal** a spusť `FintrDeck.exe`. Bez hardware naskočí simulace a sám se
-   spustí interaktivní průvodce.
+1. **Stáhni** [nejnovější release](../../releases/latest):
+   - **`FintrDeck-Setup-1.2.0.exe`** — doporučený instalátor (Windows 10/11 x64,
+     bez admina, jen pro aktuálního uživatele). Vytvoří zástupce na ploše
+     a v Start menu, přidá „Flash firmware (ESP32)“ i odinstalátor.
+   - `FintrDeck.zip` — přenosná verze bez instalace (stačí rozbalit a spustit
+     `FintrDeck.exe`).
+2. Spusť aplikaci. Bez připojené desky naskočí simulace a sám se spustí
+   interaktivní průvodce.
 3. **Nahraj firmware** (jen při prvním zapojení desky): připoj ESP32 přes USB
-   a dvojklikni na `flash_firmware.bat` (port najde sám, chybí-li esptool,
-   doinstaluje ho; stačí Python 3). Firmware jde i ručně:
+   a spusť `flash_firmware.bat` (v instalační složce / Start menu; port najde
+   sám, chybějící esptool doinstaluje; stačí Python 3). Firmware jde i ručně:
    ```powershell
-   python -m esptool --chip esp32 --port COM7 --baud 460800 write_flash -z 0x1000 firmware.bin
+   python -m esptool --chip esp32 --port COM7 --baud 460800 write-flash -z 0x1000 firmware.bin
    ```
+   (starší esptool: `write_flash`).
 4. **Připoj a binduj**: konzole sama najde COM port (`LIVE`), v
    **Nastavení → Kalibrace kláves** projdi matici 4×3 a přetáhni aplikace
    z knihovny na klávesy.
 
 Podrobný postup a řešení potíží je v [`docs/START_HERE.txt`](docs/START_HERE.txt)
-(stejný soubor je i v release zipu).
+(stejný soubor je i v instalátoru a zipu).
+
+## Soukromí a bezpečnost
+
+- Aplikace **nemá žádnou telemetrii, reklamy, auto-update ani odesílání dat**.
+  Mimo PC spouští jen aplikace/URL, které jí sami přiřadíte.
+- Všechna uživatelská data (`bindings.json`, cache tapet) jsou lokálně
+  v `%APPDATA%\KeypadApp`; do repa ani release balíčků nepatří.
+- Release artefakty procházejí automatickým auditním skriptem
+  `tools/audit_bundle.py` (kontrola osobních cest, tokenů a uživatelských
+  souborů uvnitř balíčku). Detaily: [docs/SECURITY.md](docs/SECURITY.md).
+- Instalátor je per-user (bez UAC), instaluje do
+  `%LOCALAPPDATA%\Programs\FintrDeck`; odinstalace uživatelská data nesmaže.
 
 Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nastavení):
 
@@ -140,6 +157,13 @@ Release balíček (exe + firmware + flasher + quick start) postavíš:
 python pc_app/build_release.py      # -> dist/FintrDeck.zip
 ```
 
+Instalátor (Inno Setup 6, čeština, per-user bez admina) postavíš:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build_installer.ps1
+# -> dist/FintrDeck-Setup-1.2.0.exe (+ .sha256)
+```
+
 ### Firmware
 
 Otevři ve VS Code složku [`firmware/`](firmware/) (PlatformIO projekt) nebo
@@ -172,8 +196,11 @@ Detaily: [docs/technicka-prirucka.md](docs/technicka-prirucka.md).
 
 ```
 setup.ps1                     one-click setup ze zdrojů (.venv + deps + run)
+build_installer.ps1           Inno Setup build → dist/FintrDeck-Setup-x.y.z.exe
+installer/FintrDeck.iss       skript instalátoru (čeština, per-user bez admina)
 pc_app/                       PC konzole (Python + PySide6)
   main.py                     vstupní bod
+  version.py                  verze aplikace (1.2.0)
   build_release.py            PyInstaller build → dist/FintrDeck.zip
   flash_firmware.ps1/.bat     flasher firmwaru (auto port, doplní esptool)
   generate_wallpapers.py      generátor 7 pixel-art tapet
@@ -187,15 +214,16 @@ hardware/
   3d_model_fusion360/         Fusion 360 skript + rozměry + nastavení tisku
   pcb/                        KiCad interface deska (připravuje se)
 docs/                         technická příručka, quick start, schéma zapojení, screenshoty
-tools/                        pomůcky (generování ikony, testy enkodérů)
+tools/                        pomůcky (ikona, audit balíčku, testy enkodérů)
 ```
 
 ## Uživatelská data
 
-`pc_app/bindings.json` si aplikace vytvoří sama (viz
-[bindings.example.json](pc_app/bindings.example.json)); do repa nepatří.
-Stejně tak se generují dynamické tapety a cache do
-`%APPDATA%\KeypadApp\wallpapers`.
+Nastavení se ukládá do `%APPDATA%\KeypadApp\bindings.json` (aplikace si ho
+vytvoří sama; při prvním spuštění migruje případný starší `bindings.json`
+vedle aplikace). Dynamické tapety a cache jsou ve stejné složce
+(`%APPDATA%\KeypadApp\wallpapers`). Do repa ani release balíčků se tato data
+nedostanou.
 
 ## Licence
 
