@@ -24,6 +24,8 @@ pc_app/assets/wallpapers/*.bin
 # --- firmware release scratch (dated .bin + .md5 stay in the repo) -------
 firmware/release/firmware.bin
 firmware/release/firmware.elf
+firmware/release/firmware-full.bin
+firmware/release/*-app.bin
 
 # --- editor / OS --------------------------------------------------------
 .vscode/.browse.c_cpp.db*

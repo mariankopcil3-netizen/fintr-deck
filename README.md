@@ -13,7 +13,7 @@ Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
 ## Rychlý start
 
 1. **Stáhni** [nejnovější release](../../releases/latest):
-   - **`FintrDeck-Setup-1.2.0.exe`** — doporučený instalátor (Windows 10/11 x64,
+   - **`FintrDeck-Setup-1.3.0.exe`** — doporučený instalátor (Windows 10/11 x64,
      bez admina, jen pro aktuálního uživatele). Vytvoří zástupce na ploše
      a v Start menu, přidá „Flash firmware (ESP32)“ i odinstalátor.
    - `FintrDeck.zip` — přenosná verze bez instalace (stačí rozbalit a spustit
@@ -24,7 +24,7 @@ Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
    a spusť `flash_firmware.bat` (v instalační složce / Start menu; port najde
    sám, chybějící esptool doinstaluje; stačí Python 3). Firmware jde i ručně:
    ```powershell
-   python -m esptool --chip esp32 --port COM7 --baud 460800 write-flash -z 0x1000 firmware.bin
+   python -m esptool --chip esp32 --port COM7 --baud 460800 write-flash -z 0x0 firmware.bin
    ```
    (starší esptool: `write_flash`).
 4. **Připoj a binduj**: konzole sama najde COM port (`LIVE`), v
@@ -66,7 +66,7 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 ### Širokoúhlý 2.25" IPS displej ST7789 (284×76 px)
 - **Živá telemetrie CPU / GPU / RAM** (1 Hz) — NVIDIA přes NVML, AMD a iGPU
   přes Windows PDH, bez práv správce
-- **HUD firmware v4** — obloukové gaugy E1/E2 vlevo a vpravo, tři sloupce
+- **HUD firmware v5** — obloukové gaugy E1/E2 vlevo a vpravo, tři sloupce
   telemetrie uprostřed, aktivní profil a stav připojení; kreslí se jen
   dynamické hodnoty přes dirty rects, takže displej nebliká
 - **Tapety** — 3 dynamické (Sunrise / Fade / Dual Glow) se přepočítávají
@@ -161,8 +161,17 @@ Instalátor (Inno Setup 6, čeština, per-user bez admina) postavíš:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_installer.ps1
-# -> dist/FintrDeck-Setup-1.2.0.exe (+ .sha256)
+# -> dist/FintrDeck-Setup-1.3.0.exe (+ .sha256)
 ```
+
+### Test hardwaru (klávesy + enkodéry)
+
+```powershell
+python tools\hw_shell_test.py COM7   # nebo dvojklik na tools\hw_test.bat
+```
+
+Test sám postupně vyzve k stisku všech 12 kláves a k otočení/stisku obou
+enkoderů, na konci vypíše PASS/FAIL. FintrDeck musí být během testu zavřený.
 
 ### Firmware
 
@@ -200,7 +209,7 @@ build_installer.ps1           Inno Setup build → dist/FintrDeck-Setup-x.y.z.ex
 installer/FintrDeck.iss       skript instalátoru (čeština, per-user bez admina)
 pc_app/                       PC konzole (Python + PySide6)
   main.py                     vstupní bod
-  version.py                  verze aplikace (1.2.0)
+  version.py                  verze aplikace (1.3.0)
   build_release.py            PyInstaller build → dist/FintrDeck.zip
   flash_firmware.ps1/.bat     flasher firmwaru (auto port, doplní esptool)
   generate_wallpapers.py      generátor 7 pixel-art tapet

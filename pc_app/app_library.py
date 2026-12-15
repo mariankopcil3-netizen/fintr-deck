@@ -981,6 +981,7 @@ class EntryDelegate(QStyledItemDelegate):
 
 class EntryList(QListWidget):
     drag_finished = Signal()
+    interaction_finished = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -997,6 +998,23 @@ class EntryList(QListWidget):
         self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._dragging = False
+        self._mouse_down = False
+        self._press_item = None
+
+    def is_busy(self):
+        """True while the user holds the mouse or a drag is in progress."""
+        return self._dragging or self._mouse_down
+
+    def mousePressEvent(self, event):  # noqa: N802 - Qt naming
+        self._mouse_down = True
+        super().mousePressEvent(event)
+        self._press_item = self.itemAt(event.position().toPoint())
+
+    def mouseReleaseEvent(self, event):  # noqa: N802 - Qt naming
+        super().mouseReleaseEvent(event)
+        self._mouse_down = False
+        self._press_item = None
+        self.interaction_finished.emit()
 
     def mimeData(self, items):  # noqa: N802 - Qt naming
         data = QMimeData()
@@ -1016,7 +1034,14 @@ class EntryList(QListWidget):
         return data
 
     def startDrag(self, supported_actions):  # noqa: N802 - Qt naming
-        item = self.currentItem()
+        # The item pressed by the mouse is the most reliable source: on the
+        # first drag over a freshly populated list currentItem() can still be
+        # unset/previous, which made the first drag attempt do nothing.
+        item = self._press_item or self.currentItem()
+        if item is None:
+            selected = self.selectedItems()
+            item = selected[0] if selected else None
+        self._press_item = None
         if item is None:
             return
         drag = QDrag(self)
@@ -1028,6 +1053,8 @@ class EntryList(QListWidget):
             drag.exec(Qt.CopyAction)
         finally:
             self._dragging = False
+            self._mouse_down = False
+            self._press_item = None
             self.drag_finished.emit()
 
     def _pill(self, item):
@@ -1115,6 +1142,7 @@ class AppLibraryPanel(QFrame):
 
         self.list = EntryList()
         self.list.drag_finished.connect(self._on_drag_finished)
+        self.list.interaction_finished.connect(self._on_drag_finished)
         self.list.itemDoubleClicked.connect(self._assign_item)
         layout.addWidget(self.list, 1)
 
@@ -1184,7 +1212,7 @@ class AppLibraryPanel(QFrame):
         self._populate()
 
     def _populate(self):
-        if self.list._dragging:             # never rebuild under an active drag
+        if self.list.is_busy():             # never rebuild under a press/drag
             self._pending_populate = True
             return
         self._pending_populate = False

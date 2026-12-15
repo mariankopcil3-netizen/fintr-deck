@@ -12,7 +12,7 @@ Co je v teto slozce (portable zip)
 
 Instalator (doporuceno)
 -----------------------
-Stahni FintrDeck-Setup-1.2.0.exe a spust - nainstaluje se jen pro aktualniho
+Stahni FintrDeck-Setup-1.3.0.exe a spust - nainstaluje se jen pro aktualniho
 uzivatele (bez admina) do %LOCALAPPDATA%\Programs\FintrDeck, vytvori zkratky
 na plose a v Start menu, prida Start Menu -> Flash firmware (ESP32) a
 odinstalator. Nastaveni v %APPDATA%\KeypadApp zustane i po odinstalaci.
@@ -30,10 +30,11 @@ Dvojklikni na flash_firmware.bat - port se najde sam a esptool se pri potrebe do
 (staci mit nainstakovany Python 3 z python.org, zaskrtnute "Add python.exe to PATH").
 
 Rucne (pokud mas esptool):
-  python -m esptool --chip esp32 --port COM7 --baud 460800 write_flash -z 0x1000 firmware.bin
+  python -m esptool --chip esp32 --port COM7 --baud 460800 write_flash -z 0x0 firmware.bin
   (esptool v5+: misto write_flash pouzij write-flash)
 
-Pozn.: flashuje se na adresu 0x1000 (Arduino/PlatformIO bootloader + aplikace).
+Pozn.: firmware.bin je sloucený FULL image (bootloader + partition table + app),
+flashuje se na adresu 0x0. Funguje i na úplně prázdné ESP32.
 
 3) Prvni pripojeni
 ------------------

@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.3.0 (2026-12-15)
+
+### Opravy
+- **Ikona ve Start menu / taskbaru**: `app_icon.ico` se uz zapisuje jako
+  klasicke 32bitove BMP/DIB framy (PNG-in-ICO male velikosti Windows shell
+  necte -> prazdna ikona). Týka se exe, zástupců v Start menu, plochy i tray.
+- **Drag & drop z knihovny aplikací**: první tažení po otevření/načtení
+  seznamu uz nepropadá - startDrag bere položku pod kurzorem, obnovení
+  seznamu se odkládá po celou dobu držení myši / dragu.
+- **Kalibrace kláves**: doplněn chybějící import `QWidget` (dialog dřív
+  spadl při otevření); signál bridge se odpojí při zavření.
+- **Flash firmware**: release `firmware.bin` je nyní **merged full image**
+  (bootloader 0x1000 + partitions 0x8000 + boot_app0 0xE000 + app 0x10000)
+  a flashuje se na `0x0` - funguje i na úplně prázdné ESP32. Původní
+  instrukce posílaly app-only bin na 0x1000 (přepsaný bootloader -> boot loop).
+- Firmware **v5**: bring-up diagnostika (E = raw echo enkoderů, W = watch
+  pinů, B = toggle podsvícení).
+
+### Test hardwaru
+- `tools/hw_shell_test.py` + `tools/hw_test.bat`: automatický časovaný test
+  12 kláves (po řadě), rotace a tlačítek obou enkoderů; na konci PASS/FAIL
+  tabulka a počet RAW přechodů. Funguje bez interaktivního zadávání.
+- `tools/encoder_test_arduino/`: samostatný .ino test enkoderů pro Arduino IDE.
+
 ## v1.2.0 (2026-12-15)
 
 ### Ikona a vzhled

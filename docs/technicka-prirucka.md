@@ -251,9 +251,9 @@ Prohoď `CLK` a `DT` v definicích `E1_*` / `E2_*` (nebo v `diagram.json`).
    ```powershell
    pio device monitor -b 115200
    ```
-6. Očekávané výstupy: `VER:4`, `Pins: ...`, `Matrix 4 rows 15/2/19/21, 3 cols 22/12/13 | panel 284x76`, `--- READY ---`.
+6. Očekávané výstupy: `VER:5`, `Pins: ...`, `Matrix 4 rows 15/2/19/21, 3 cols 22/12/13 | panel 284x76`, `--- READY ---`.
 7. Rychlá kontrola:
-   - `?` → `VER:4`
+   - `?` → `VER:5`
    - `K` → 3 skupiny po 4 bitech (0 = stisknutá klávesa)
    - `P:2` → `PROFILE:2:MEDIA`
    - v appce klikni na tapetu → v logu `WP:BEGIN/ACK/OK` (přenos ~5,5 s)
@@ -265,7 +265,7 @@ Prohoď `CLK` a `DT` v definicích `E1_*` / `E2_*` (nebo v `diagram.json`).
 ## 8. Časté problémy
 
 - **Po nahrání se displej nezměnil / klávesy spouští jinou akci** = na desce běží
-  starý firmware. Poznáš to podle banneru (`4x3 scan matrix` + `VER:4` = aktuální).
+  starý firmware. Poznáš to podle banneru (`4x3 scan matrix` + `VER:5` = aktuální).
   Zavři Fintr Deck (drží COM port) a nahraj znovu.
 - **Firmware se zasekne hned po banneru** = vnořené `tft.startWrite()/endWrite()`
   kolem `drawRGBBitmap()` zablokuje SPI transakci. Dirty rects se proto blittují

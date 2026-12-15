@@ -12,7 +12,7 @@ Firmware protocol (src/main.cpp):
 """
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel,
-                               QPushButton, QVBoxLayout)
+                               QPushButton, QVBoxLayout, QWidget)
 
 import theme
 
@@ -28,6 +28,7 @@ class CalibrationWizard(QDialog):
         self._done = False
         self._current = None
         self._tiles = {}
+        self.app_window.bridge.line.connect(self._on_line)
 
         self.setWindowTitle("Kalibrace kl\u00e1ves")
         self.setModal(False)
@@ -96,10 +97,6 @@ class CalibrationWizard(QDialog):
         return base
 
     # ------------------------------------------------------------- flow
-    def showEvent(self, event):  # noqa: N802 - Qt naming
-        super().showEvent(event)
-        self.app_window.bridge.line.connect(self._on_line)
-
     def _start(self):
         if self._done:
             self._reset_tiles()

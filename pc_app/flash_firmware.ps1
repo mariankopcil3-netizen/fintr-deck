@@ -142,7 +142,7 @@ Write-Host "Firmware: $Firmware"
 Write-Host "Port:     $Port"
 Write-Host "Flashuji... (nerozpojuj kabel)" -ForegroundColor Cyan
 $flashArgs = @("-m", "esptool", "--chip", "esp32", "--port", $Port, "--baud", "460800",
-               $flashCmd, "-z", "0x1000", $Firmware)
+               $flashCmd, "-z", "0x0", $Firmware)
 Invoke-Py $flashArgs
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Zkousim pomalejsi rychlost 115200..." -ForegroundColor Yellow

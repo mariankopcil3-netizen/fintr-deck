@@ -76,7 +76,7 @@ byte COL_PINS[3] = {22, 12, 13};
 
 // Wallpaper transfer block size, must match pc_app/protocol.py
 #define WP_BLOCK_BYTES 768
-#define FIRMWARE_VERSION 4
+#define FIRMWARE_VERSION 5
 
 // Serial-driven hardware bring-up (B/C/R/I/P/E/K/Q/S commands).
 #define BRINGUP 1
@@ -376,7 +376,7 @@ void setup() {
   sendProfile();
 #if BRINGUP
   Serial.println(F("[BRINGUP] C:r|g|b|w|k=fill | R:0-3=rot | I=reinit |"
-                   " X:<pin>=probe | E=raw enc | K=matrix | Q=probe all | S=sweep"));
+                   " X:<pin>=probe | E=raw enc | W=watch pins | K=matrix | Q=probe all | S=sweep"));
 #endif
 }
 
@@ -385,6 +385,44 @@ void setup() {
 // ============================================================================
 static bool rawPinDebug = false;
 static uint32_t rawPinLast = 0;
+static bool rawEncoderEcho = false;
+static uint32_t rawEncoderLastMs = 0;
+static uint32_t rawEncoderLastMask = 0xFFFFFFFF;
+static bool watchPins = false;
+static uint32_t watchLastMs = 0;
+static uint32_t watchLastMask = 0xFFFFFFFF;
+// Encoder pins + input-only GPIOs (display pins stay untouched so the panel
+// keeps running while watch mode is active).
+static const uint8_t WATCH_PINS[] = {14, 25, 26, 27, 32, 33, 34, 35, 36, 39};
+
+static void rawEncoderEchoScan(void) {
+  uint32_t now = millis();
+  if (now - rawEncoderLastMs < 20) return;
+  rawEncoderLastMs = now;
+  uint32_t mask = 0;
+  const uint8_t pins[6] = {E1_CLK, E1_DT, E1_SW, E2_CLK, E2_DT, E2_SW};
+  for (uint8_t i = 0; i < 6; i++) mask |= (digitalRead(pins[i]) == LOW ? 1u : 0u) << i;
+  if (mask == rawEncoderLastMask) return;
+  rawEncoderLastMask = mask;
+  Serial.printf("RAW E1 clk=%d dt=%d sw=%d | E2 clk=%d dt=%d sw=%d\n",
+                digitalRead(E1_CLK), digitalRead(E1_DT), digitalRead(E1_SW),
+                digitalRead(E2_CLK), digitalRead(E2_DT), digitalRead(E2_SW));
+}
+
+static void watchPinsScan(void) {
+  uint32_t now = millis();
+  if (now - watchLastMs < 25) return;
+  watchLastMs = now;
+  uint32_t mask = 0;
+  for (uint8_t i = 0; i < sizeof(WATCH_PINS); i++)
+    if (digitalRead(WATCH_PINS[i]) == LOW) mask |= 1u << i;
+  if (mask == watchLastMask) return;
+  watchLastMask = mask;
+  Serial.print(F("WATCH"));
+  for (uint8_t i = 0; i < sizeof(WATCH_PINS); i++)
+    Serial.printf(" %d=%d", WATCH_PINS[i], (mask >> i) & 1u);
+  Serial.println();
+}
 
 static void rawPinScan(void) {
   // Every free GPIO except display (4/5/16/17/18/23), UART (1/3) and flash.
@@ -468,6 +506,8 @@ void loop() {
   pollSerial();
 
   if (rawPinDebug && (millis() & 0x7F) == 0) rawPinScan();
+  if (rawEncoderEcho) rawEncoderEchoScan();
+  if (watchPins) watchPinsScan();
 
   unsigned long now = millis();
 
@@ -1292,11 +1332,43 @@ void handleCommand(const char *line) {
     Serial.println(invertOn ? 1 : 0);
     return;
   }
+  if (line[0] == 'B' && line[1] == '\0') {
+    static uint8_t blLevel = 0;
+    pinMode(TFT_BL, OUTPUT);
+    blLevel = blLevel ? 0 : 1;
+    digitalWrite(TFT_BL, blLevel ? HIGH : LOW);
+    Serial.printf("BL:%d\n", blLevel);
+    return;
+  }
   if (line[0] == 'E' && line[1] == '\0') {
-    static bool rawEcho = false;
-    rawEcho = !rawEcho;
+    rawEncoderEcho = !rawEncoderEcho;
+    rawEncoderLastMask = 0xFFFFFFFF;
+    rawEncoderLastMs = 0;
     Serial.print(F("RAWMODE:"));
-    Serial.println(rawEcho ? 1 : 0);
+    Serial.println(rawEncoderEcho ? 1 : 0);
+    return;
+  }
+  if (line[0] == 'W' && line[1] == '\0') {
+    watchPins = !watchPins;
+    if (watchPins) {
+      for (uint8_t i = 0; i < sizeof(WATCH_PINS); i++) {
+        uint8_t p = WATCH_PINS[i];
+        pinMode(p, (p >= 34 && p <= 39) ? INPUT : INPUT_PULLUP);
+      }
+      watchLastMask = 0xFFFFFFFF;
+      watchLastMs = 0;
+    } else {
+      for (uint8_t i = 0; i < 6; i++) {
+        const uint8_t pins[6] = {E1_CLK, E1_DT, E1_SW, E2_CLK, E2_DT, E2_SW};
+        pinMode(pins[i], INPUT_PULLUP);
+      }
+      for (uint8_t i = 0; i < 4; i++) {
+        pinMode(ROW_PINS[i], OUTPUT);
+        digitalWrite(ROW_PINS[i], HIGH);
+      }
+      for (uint8_t i = 0; i < 3; i++) pinMode(COL_PINS[i], INPUT_PULLUP);
+    }
+    Serial.printf("WATCH:%d\n", watchPins ? 1 : 0);
     return;
   }
   if (line[0] == 'D' && line[1] == '\0') {
