@@ -13,7 +13,7 @@ Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
 ## Rychlý start
 
 1. **Stáhni** [nejnovější release](../../releases/latest):
-   - **`FintrDeck-Setup-1.3.0.exe`** — doporučený instalátor (Windows 10/11 x64,
+   - **`FintrDeck-Setup-1.4.0.exe`** — doporučený instalátor (Windows 10/11 x64,
      bez admina, jen pro aktuálního uživatele). Vytvoří zástupce na ploše
      a v Start menu, přidá „Flash firmware (ESP32)“ i odinstalátor.
    - `FintrDeck.zip` — přenosná verze bez instalace (stačí rozbalit a spustit
@@ -28,8 +28,8 @@ Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
    ```
    (starší esptool: `write_flash`).
 4. **Připoj a binduj**: konzole sama najde COM port (`LIVE`), v
-   **Nastavení → Kalibrace kláves** projdi matici 4×3 a přetáhni aplikace
-   z knihovny na klávesy.
+   **Nastavení → Kalibrace kláves** projdi matici 4×3 (nebo použij „Rychlou opravu mapy“,
+   když nesedí krajní řady/sloupce) a přetáhni aplikace z knihovny na klávesy.
 
 Podrobný postup a řešení potíží je v [`docs/START_HERE.txt`](docs/START_HERE.txt)
 (stejný soubor je i v instalátoru a zipu).
@@ -62,6 +62,9 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
   v konzoli rozsvítí s plynulým fade-outem
 - **Kalibrace matice** — vestavěný průvodce naučí firmware fyzické rozložení
   tlačítek (mapa se ukládá do NVS v ESP32)
+- **Záložní oprava mapy** — v Nastavení jsou rychlé opravy „Řádky 1↔3“,
+  „Sloupce 1↔4“ a „Výchozí“: mapa se pošle do ESP (NVS) i uloží do appky
+  a po připojení se automaticky obnoví (přežije i přeflashování či výměnu desky)
 
 ### Širokoúhlý 2.25" IPS displej ST7789 (284×76 px)
 - **Živá telemetrie CPU / GPU / RAM** (1 Hz) — NVIDIA přes NVML, AMD a iGPU
@@ -161,7 +164,7 @@ Instalátor (Inno Setup 6, čeština, per-user bez admina) postavíš:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_installer.ps1
-# -> dist/FintrDeck-Setup-1.3.0.exe (+ .sha256)
+# -> dist/FintrDeck-Setup-1.4.0.exe (+ .sha256)
 ```
 
 ### Test hardwaru (klávesy + enkodéry)
@@ -209,7 +212,7 @@ build_installer.ps1           Inno Setup build → dist/FintrDeck-Setup-x.y.z.ex
 installer/FintrDeck.iss       skript instalátoru (čeština, per-user bez admina)
 pc_app/                       PC konzole (Python + PySide6)
   main.py                     vstupní bod
-  version.py                  verze aplikace (1.3.0)
+  version.py                  verze aplikace (1.4.0)
   build_release.py            PyInstaller build → dist/FintrDeck.zip
   flash_firmware.ps1/.bat     flasher firmwaru (auto port, doplní esptool)
   generate_wallpapers.py      generátor 7 pixel-art tapet

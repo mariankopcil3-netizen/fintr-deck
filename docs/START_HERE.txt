@@ -12,7 +12,7 @@ Co je v teto slozce (portable zip)
 
 Instalator (doporuceno)
 -----------------------
-Stahni FintrDeck-Setup-1.3.0.exe a spust - nainstaluje se jen pro aktualniho
+Stahni FintrDeck-Setup-1.4.0.exe a spust - nainstaluje se jen pro aktualniho
 uzivatele (bez admina) do %LOCALAPPDATA%\Programs\FintrDeck, vytvori zkratky
 na plose a v Start menu, prida Start Menu -> Flash firmware (ESP32) a
 odinstalator. Nastaveni v %APPDATA%\KeypadApp zustane i po odinstalaci.
@@ -39,7 +39,9 @@ flashuje se na adresu 0x0. Funguje i na úplně prázdné ESP32.
 3) Prvni pripojeni
 ------------------
 1. Spust FintrDeck.exe - sam najde COM port (CP210x / CH340 / Espressif / FTDI) a spoji se (LIVE).
-2. V Nastaveni -> Kalibrace klaves projdi matici 4x3 (mapa se ulozi do NVS v ESP32).
+2. Klavesy: v Nastaveni -> Kalibrace klaves projdi matici 4x3, nebo pouzij
+   Rychla oprava mapy (Radky 1<->3 / Sloupce 1<->4 / Vychozi). Mapa se ulozi do
+   ESP32 (NVS) i do appky a po pripojeni se automaticky posle znovu.
 3. Pretahni aplikaci z knihovny na klavesu - binding se hned ulozi.
 4. E1 = systemova hlasitost, E2 = hlasitost aplikace / scroll / zoom / hotkey (Nastaveni).
 

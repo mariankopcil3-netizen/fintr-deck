@@ -478,17 +478,45 @@ class SettingsDialog(QDialog):
         tour_btn.clicked.connect(self._start_tour)
         tour_box.addWidget(tour_btn)
         calib_hint = QLabel(
-            "Kalibrace nau\u010d\u00ed appku, kter\u00e1 fyzick\u00e1 kl\u00e1vesa "
-            "je kter\u00e1 \u2013 spus\u0165 ji, kdyby tla\u010d\u00edtka "
-            "nesouhlasila.")
+            "Kl\u00e1vesy nesed\u00ed? Kalibrace nau\u010d\u00ed appku, kter\u00e1 "
+            "fyzick\u00e1 kl\u00e1vesa je kter\u00e1. Kdy\u017e se prohodily jen "
+            "krajn\u00ed \u0159ady nebo sloupce, sta\u010d\u00ed rychl\u00e1 oprava "
+            "mapy n\u00ed\u017ee (bez ma\u010dk\u00e1n\u00ed kl\u00e1ves).")
         calib_hint.setStyleSheet("color: %s; font-size: 10px;" % theme.DIM)
         calib_hint.setWordWrap(True)
-        calib_hint.setVisible(False)
+        calib_hint.setVisible(True)
         tour_box.addWidget(calib_hint)
         calib_btn = QPushButton("Kalibrace kl\u00e1ves")
-        calib_btn.setObjectName("ghost")
+        calib_btn.setObjectName("accent")
         calib_btn.clicked.connect(self._open_calibration)
         tour_box.addWidget(calib_btn)
+
+        fix_label = QLabel("Rychl\u00e1 oprava mapy (ulo\u017e\u00ed se do ESP i appky):")
+        fix_label.setStyleSheet("color: %s; font-size: 10px;" % theme.DIM)
+        fix_label.setWordWrap(True)
+        self._fix_label = fix_label
+        tour_box.addWidget(fix_label)
+        fix_row = QHBoxLayout()
+        fix_row.setSpacing(6)
+        fixes = (
+            ("\u0158\u00e1dky 1\u21943",
+             "Horn\u00ed a doln\u00ed \u0159ada jsou prohozen\u00e9 (prost\u0159edn\u00ed sed\u00ed).",
+             "#84073*62951"),
+            ("Sloupce 1\u21944",
+             "Lev\u00fd a prav\u00fd sloupec jsou prohozen\u00e9 (prost\u0159edn\u00ed sed\u00ed).",
+             "15937026*48#"),
+            ("V\u00fdchoz\u00ed",
+             "Vr\u00e1t\u00ed v\u00fdchoz\u00ed mapu kl\u00e1ves (48#37026*159).",
+             "48#37026*159"),
+        )
+        for text, tip, keymap in fixes:
+            button = QPushButton(text)
+            button.setObjectName("ghost")
+            button.setToolTip(tip)
+            button.clicked.connect(
+                lambda _=False, m=keymap: self._apply_keymap(m))
+            fix_row.addWidget(button)
+        tour_box.addLayout(fix_row)
         layout.addWidget(tour_card)
 
         layout.addStretch(1)
@@ -549,6 +577,14 @@ class SettingsDialog(QDialog):
     def _open_calibration(self):
         self.accept()
         QTimer.singleShot(200, self.window.open_calibration)
+
+    def _apply_keymap(self, keymap):
+        if self.window.apply_keymap(keymap):
+            self._fix_label.setText(
+                "Mapa kl\u00e1ves odesl\u00e1na: %s" % keymap)
+        else:
+            self._fix_label.setText(
+                "Ulo\u017eeno \u2013 po p\u0159ipojen\u00ed se mapa ode\u0161le sama.")
 
 
 class HotkeyDialog(QDialog):
@@ -1131,6 +1167,18 @@ class MainWindow(QMainWindow):
         self._wizard = CalibrationWizard(self)
         self._wizard.show()
 
+    def apply_keymap(self, keymap):
+        """Send M:<12-char permutation> to the firmware and persist it."""
+        keymap = "".join(ch for ch in str(keymap or "") if ch in "123456789*0#")
+        if len(keymap) != 12 or set(keymap) != set("123456789*0#"):
+            self.log("sys", "neplatna mapa klaves: %r" % keymap)
+            return False
+        self.cfg["keymap"] = keymap
+        config.save_config(self.cfg)
+        ok = self.send_line("M:%s\n" % keymap)
+        self.log("sys", "keymap %s -> %s" % ("odeslan" if ok else "neodeslan", keymap))
+        return ok
+
     def showEvent(self, event):  # noqa: N802 - Qt naming
         super().showEvent(event)
         if not getattr(self, "_tour_autostart_done", False):
@@ -1373,6 +1421,9 @@ class MainWindow(QMainWindow):
             self._push_page_names()
             self._refresh_audio_label()
             self.send_line("?\n")
+            keymap = self.cfg.get("keymap") or ""
+            if keymap:
+                self.send_line("M:%s\n" % keymap)
             self.send_line(protocol.cmd_accent(theme.ACCENT))
             frame = self._design_raw()
             if frame:
@@ -1395,7 +1446,14 @@ class MainWindow(QMainWindow):
                                 "nahraj aktu\u00e1ln\u00ed build")
             return
         if line.startswith("KEYMAP:"):
-            self.log("sys", "keymap %s" % line[7:])
+            keymap = line[7:].strip()
+            if (len(keymap) == 12 and set(keymap) == set("123456789*0#")
+                    and self.cfg.get("keymap") != keymap):
+                self.cfg["keymap"] = keymap
+                config.save_config(self.cfg)
+                self.log("sys", "keymap ulozen: %s" % keymap)
+            else:
+                self.log("sys", "keymap %s" % keymap)
             return
         kind, payload = protocol.parse_line(line)
         if kind == "key":

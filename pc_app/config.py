@@ -65,6 +65,7 @@ DEFAULT_CONFIG = {
     "terminal_visible": False,
     "show_unknown_sources": False,
     "tour_completed": False,
+    "keymap": "",
     "audio": {
         "volume_step": 2,
         "target_app": "Spotify.exe",
@@ -153,6 +154,12 @@ def _normalize(cfg):
     cfg["terminal_visible"] = bool(cfg.get("terminal_visible", False))
     cfg["show_unknown_sources"] = bool(cfg.get("show_unknown_sources", False))
     cfg["tour_completed"] = bool(cfg.get("tour_completed", False))
+    keymap = str(cfg.get("keymap") or "")
+    # A stored keymap must be a permutation of the 12 key labels; otherwise
+    # treat it as "no override" (firmware keeps its own default).
+    if len(keymap) != 12 or set(keymap) != set("123456789*0#"):
+        keymap = ""
+    cfg["keymap"] = keymap
     audio = cfg.get("audio")
     if not isinstance(audio, dict):
         cfg["audio"] = copy.deepcopy(DEFAULT_CONFIG["audio"])

@@ -16,8 +16,8 @@ from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel,
 
 import theme
 
-PHYSICAL_ROWS = (("1", "2", "3"), ("4", "5", "6"),
-                 ("7", "8", "9"), ("*", "0", "#"))
+PHYSICAL_ROWS = (("1", "2", "3", "4"), ("5", "6", "7", "8"),
+                 ("9", "*", "0", "#"))
 
 
 class CalibrationWizard(QDialog):

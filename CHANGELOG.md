@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.4.0 (2026-12-15)
+
+### Záložní oprava mapy kláves (pojistka při prohozených řadách)
+- V Nastavení přibyla sekce **Rychlá oprava mapy**:
+  - `Řádky 1↔3` -> `M:#84073*62951` (horní a dolní řada prohozené, prostřední sedí),
+  - `Sloupce 1↔4` -> `M:15937026*48#` (levý a pravý sloupec prohozené),
+  - `Výchozí` -> `M:48#37026*159`.
+- Mapa se ukládá do ESP32 (NVS) **i do `bindings.json`** (`keymap`); po každém
+  připojení se automaticky pošle znovu, takže přežije přeflashování,
+  výměnu desky i reinstalaci aplikace.
+- Po dokončení kalibrace se nová mapa automaticky uloží i do appky.
+- Kalibrační průvodce má opravené rozložení dlaždic na 3×4 (odpovídá
+  fyzické klávesnici v aplikaci).
+
 ## v1.3.0 (2026-12-15)
 
 ### Opravy
