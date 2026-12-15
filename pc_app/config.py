@@ -66,6 +66,7 @@ DEFAULT_CONFIG = {
     "show_unknown_sources": False,
     "tour_completed": False,
     "keymap": "",
+    "metrics": {"cpu": True, "gpu": True, "ram": True},
     "audio": {
         "volume_step": 2,
         "target_app": "Spotify.exe",
@@ -160,6 +161,12 @@ def _normalize(cfg):
     if len(keymap) != 12 or set(keymap) != set("123456789*0#"):
         keymap = ""
     cfg["keymap"] = keymap
+    metrics = cfg.get("metrics")
+    if not isinstance(metrics, dict):
+        metrics = {}
+    for name in ("cpu", "gpu", "ram"):
+        metrics[name] = bool(metrics.get(name, True))
+    cfg["metrics"] = {name: metrics[name] for name in ("cpu", "gpu", "ram")}
     audio = cfg.get("audio")
     if not isinstance(audio, dict):
         cfg["audio"] = copy.deepcopy(DEFAULT_CONFIG["audio"])

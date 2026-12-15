@@ -1,6 +1,7 @@
 """Serial link to the keypad with automatic reconnect."""
 
 import threading
+import time
 
 import serial
 from serial.tools import list_ports
@@ -44,10 +45,78 @@ def port_candidates():
     return [device for _, device in scored]
 
 
-def detect_port():
-    """Auto-detect the keypad port or return None."""
-    candidates = port_candidates()
-    return candidates[0] if candidates else None
+def is_bluetooth_port(port):
+    text = " ".join(str(v) for v in (port.hwid, port.description,
+                                     port.manufacturer, port.product) if v).upper()
+    return "BTHENUM" in text or "BLUETOOTH" in text
+
+
+def probe_port(port, baud=115200, timeout=3.5):
+    """Open `port`, send '?' and check for a Fintr Deck 'VER:' reply.
+
+    Works for any COM number / USB-serial bridge, even ones with an unknown
+    VID/PID. Never raises; unreadable or busy ports simply return False.
+    """
+    try:
+        ser = serial.Serial(port, baud, timeout=0.05, write_timeout=0.2)
+    except Exception:  # noqa: BLE001 - busy / nonexistent / not a serial port
+        return False
+    try:
+        try:
+            ser.dtr = False
+            ser.rts = False
+        except Exception:  # noqa: BLE001
+            pass
+        ser.reset_input_buffer()
+    except Exception:  # noqa: BLE001
+        pass
+    end = time.time() + timeout
+    next_ping = 0.0
+    buf = b""
+    try:
+        while time.time() < end:
+            now = time.time()
+            if now >= next_ping:
+                try:
+                    ser.write(b"?\n")
+                    ser.flush()
+                except Exception:  # noqa: BLE001
+                    return False
+                next_ping = now + 0.35
+            try:
+                chunk = ser.read(256)
+            except Exception:  # noqa: BLE001
+                return False
+            if chunk:
+                buf += chunk
+                if b"VER:" in buf:
+                    return True
+                if len(buf) > 2048:
+                    buf = buf[-512:]
+    finally:
+        try:
+            ser.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return False
+
+
+def detect_port(baud=115200):
+    """Find the keypad on any COM port: first known USB bridges, then probe
+    every non-Bluetooth serial port for a 'VER:' handshake."""
+    known = port_candidates()
+    all_ports = [p for p in list_ports.comports() if not is_bluetooth_port(p)]
+    others = [p.device for p in all_ports if p.device not in known]
+    for device in known:
+        if probe_port(device, baud, timeout=3.5):
+            return device
+    # Unknown USB-serial bridges (any COM number) respond quickly when the
+    # keypad firmware is running; keep the fallback probe short so unrelated
+    # ports (motherboard COM1 etc.) don't stall startup.
+    for device in others:
+        if probe_port(device, baud, timeout=1.2):
+            return device
+    return known[0] if known else None
 
 
 class SerialLink:
@@ -70,8 +139,12 @@ class SerialLink:
         return port_candidates()
 
     @staticmethod
-    def detect_port():
-        return detect_port()
+    def detect_port(baud=115200):
+        return detect_port(baud)
+
+    @staticmethod
+    def probe_port(port, baud=115200, timeout=3.5):
+        return probe_port(port, baud, timeout)
 
     @property
     def connected(self):

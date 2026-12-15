@@ -76,7 +76,7 @@ byte COL_PINS[3] = {22, 12, 13};
 
 // Wallpaper transfer block size, must match pc_app/protocol.py
 #define WP_BLOCK_BYTES 768
-#define FIRMWARE_VERSION 5
+#define FIRMWARE_VERSION 6
 
 // Serial-driven hardware bring-up (B/C/R/I/P/E/K/Q/S commands).
 #define BRINGUP 1
@@ -204,6 +204,11 @@ int telemetryCpu  = -1;
 int telemetryGpu  = -1;
 int telemetryRam  = -1;
 int telemetryTemp = INT_MIN;
+// Metric visibility (PC command O:CPU=1;GPU=1;RAM=1); hidden metrics are not
+// drawn at all, neither their label/track in the design frame nor the value.
+bool showMetricCpu = true;
+bool showMetricGpu = true;
+bool showMetricRam = true;
 
 int enc1Percent = -1;int enc2Percent = -1;   // -1 = no data yet (no PC)
 bool enc1Muted  = false;
@@ -674,9 +679,12 @@ void renderChrome(void) {
            ringLabels[i], accentLabel, 1);
   }
 
-  // Telemetry labels + bar tracks (three 46 px columns).
+  // Telemetry labels + bar tracks (three 46 px columns) - only for enabled
+  // metrics; hidden ones leave the wallpaper clean.
   const char *tLabels[3] = {"CPU", "GPU", "RAM"};
+  const bool tVisible[3] = {showMetricCpu, showMetricGpu, showMetricRam};
   for (uint8_t i = 0; i < 3; i++) {
+    if (!tVisible[i]) continue;
     int16_t cx = METRIC_X0 + i * METRIC_DX + METRIC_W / 2;
     bgText(cx - 22, 2, METRIC_W, 9, cx - 9, 2, tLabels[i], accentLabel, 1);
     bgFillRect(cx - 20, 33, 40, 4, barTrack);
@@ -765,7 +773,13 @@ static void drawRingField(uint8_t id, int16_t x0, int percent, bool muted,
   fieldCommit(id, key);
 }
 
-static void drawTelemetryField(uint8_t id, int16_t cx, int value) {
+static void drawTelemetryField(uint8_t id, int16_t cx, int value, bool visible) {
+  if (!visible) {
+    // Restore whatever is in the design frame (clean wallpaper when the
+    // metric is hidden) and cache it so this stays a no-op afterwards.
+    if (fieldBegin(id, cx - 22, 10, METRIC_W, 30, "off")) fieldCommit(id, "off");
+    return;
+  }
   char number[8];
   if (value < 0) strcpy(number, "--");
   else snprintf(number, sizeof(number), "%d", value);
@@ -847,9 +861,9 @@ void updateValues(bool force) {
   else snprintf(text, sizeof(text), "%d%%", enc2Percent);
   drawRingField(1, GAUGE_R_X, enc2Percent, enc2Muted, text);
 
-  drawTelemetryField(2, METRIC_X0 + METRIC_W / 2, telemetryCpu);
-  drawTelemetryField(3, METRIC_X0 + METRIC_DX + METRIC_W / 2, telemetryGpu);
-  drawTelemetryField(4, METRIC_X0 + 2 * METRIC_DX + METRIC_W / 2, telemetryRam);
+  drawTelemetryField(2, METRIC_X0 + METRIC_W / 2, telemetryCpu, showMetricCpu);
+  drawTelemetryField(3, METRIC_X0 + METRIC_DX + METRIC_W / 2, telemetryGpu, showMetricGpu);
+  drawTelemetryField(4, METRIC_X0 + 2 * METRIC_DX + METRIC_W / 2, telemetryRam, showMetricRam);
   drawProfileField();
   drawStatusField();
 }
@@ -1483,6 +1497,36 @@ void handleCommand(const char *line) {
       else if (strcmp(tok, "M2") == 0) enc2Muted = value != 0;
     }
     lastValueRefresh = 0;
+    return;
+  }
+  if (line[0] == 'O' && line[1] == ':') {
+    // O:CPU=1;GPU=0;RAM=1  (show/hide telemetry indicators on the display)
+    char buf[sizeof(rxLine)];
+    strncpy(buf, line + 2, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+    char *save = nullptr;
+    for (char *tok = strtok_r(buf, ";", &save); tok != nullptr;
+         tok = strtok_r(nullptr, ";", &save)) {
+      char *eq = strchr(tok, '=');
+      if (eq == nullptr) continue;
+      *eq = '\0';
+      bool on = atoi(eq + 1) != 0;
+      if (strcmp(tok, "CPU") == 0)      showMetricCpu = on;
+      else if (strcmp(tok, "GPU") == 0) showMetricGpu = on;
+      else if (strcmp(tok, "RAM") == 0) showMetricRam = on;
+    }
+    if (!wpReceiving) {
+      if (frameFromPc) {
+        updateValues(true);
+      } else {
+        buildDefaultBackground();
+        renderChrome();
+        drawFullFrame();
+      }
+    }
+    lastValueRefresh = 0;
+    Serial.printf("METRICS:%d%d%d\n", showMetricCpu ? 1 : 0,
+                  showMetricGpu ? 1 : 0, showMetricRam ? 1 : 0);
     return;
   }
   if (line[0] == 'P' && line[1] == ':') {

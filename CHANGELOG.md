@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.5.0 (2026-12-15)
+
+### Ukazatele CPU / GPU / RAM lze vypnout
+- V Nastavení → **Ukazatele na displeji** přibyly samostatné checkboxy CPU, GPU, RAM.
+  Vypnutý ukazatel zmizí z náhledu displeje i z fyzického displeje (skryje se
+  popisek, hodnota i pruh); firmware v6 skryté sloupce vůbec nevykresluje.
+- Nový firmware příkaz `O:CPU=1;GPU=0;RAM=1` (odpověď `METRICS:101`), stav se
+  posílá při připojení a při každé změně spolu s novým design frame.
+
+### Port na libovolném COM
+- Auto-detekce portu již nespoléhá jen na VID/PID: nejdřív ověří poslední/známý
+  port handshakem `?` → `VER:` a když neodpoví, projde všechny ne-Bluetooth COM porty.
+  Funguje tedy po změně čísla COM, s jiným USB-serial čipem i po výměně desky.
+- Ruční výběr libovolného COM v Nastavení zůstává; `--port COMx` funguje dál.
+
+### Firmware v6
+- `O:` viditelnost metrik; `renderChrome()` i `drawTelemetryField()` respektují
+  skryté ukazatele. Export = merged FULL image na `0x0`.
+
 ## v1.4.0 (2026-12-15)
 
 ### Záložní oprava mapy kláves (pojistka při prohozených řadách)

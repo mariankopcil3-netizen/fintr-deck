@@ -373,6 +373,7 @@ class DisplayPreview(QWidget):
         self.pc = "waiting"
         self.live = False
         self.telemetry = (None, None, None)  # cpu, gpu, ram
+        self.metrics = {"cpu": True, "gpu": True, "ram": True}
         self._flash_key = ""
         self._flash_level = 0.0
 
@@ -446,6 +447,14 @@ class DisplayPreview(QWidget):
         if values == self.telemetry:
             return
         self.telemetry = values
+        self.update()
+
+    def set_metrics_visible(self, cpu, gpu, ram):
+        """Show/hide the CPU/GPU/RAM indicators on the virtual display."""
+        metrics = {"cpu": bool(cpu), "gpu": bool(gpu), "ram": bool(ram)}
+        if metrics == self.metrics:
+            return
+        self.metrics = metrics
         self.update()
 
     def flash_key(self, char):
@@ -565,18 +574,26 @@ class DisplayPreview(QWidget):
         # Telemetry CPU | GPU | RAM, three 46 px columns (72..210).
         centers = (95, 141, 187)
         labels = ("CPU", "GPU", "RAM")
+        keys = ("cpu", "gpu", "ram")
+        visible = self.metrics
         painter.setFont(self._font(6, True))
         painter.setPen(QColor(theme.ACCENT_SOFT))
-        for cx, label in zip(centers, labels):
+        for cx, label, key in zip(centers, labels, keys):
+            if not visible.get(key, True):
+                continue
             painter.drawText(QRectF(cx - 22, 0, 44, 9),
                              Qt.AlignHCenter | Qt.AlignVCenter, label)
-        for cx, value in zip(centers, self.telemetry):
+        for cx, value, key in zip(centers, self.telemetry, keys):
+            if not visible.get(key, True):
+                continue
             painter.setFont(self._font(11, True))
             painter.setPen(QColor(theme.TEXT))
             painter.drawText(QRectF(cx - 20, 11, 40, 15),
                              Qt.AlignHCenter | Qt.AlignVCenter,
                              "--%" if value is None else "%d%%" % value)
-        for cx, value in zip(centers, self.telemetry):
+        for cx, value, key in zip(centers, self.telemetry, keys):
+            if not visible.get(key, True):
+                continue
             fill = 0 if value is None else max(0, min(100, int(value)))
             bar_color = QColor(accent)
             if value is not None and value > 70:

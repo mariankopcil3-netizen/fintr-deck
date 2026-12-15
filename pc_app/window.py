@@ -370,6 +370,21 @@ class SettingsDialog(QDialog):
         self.telemetry_check.stateChanged.connect(
             lambda state: window.set_telemetry_enabled(bool(state)))
         modes.addWidget(self.telemetry_check)
+        metrics_row = QHBoxLayout()
+        metrics_row.setSpacing(10)
+        metrics_row.addWidget(QLabel("Ukazatele na displeji:"))
+        self._metric_checks = {}
+        current_metrics = window._metrics()
+        for key, label in (("cpu", "CPU"), ("gpu", "GPU"), ("ram", "RAM")):
+            check = QCheckBox(label)
+            check.setChecked(current_metrics.get(key, True))
+            check.setToolTip("Zobrazovat ukazatel %s na displeji za\u0159\u00edzen\u00ed" % label)
+            check.stateChanged.connect(
+                lambda state, k=key: window.set_metric_visible(k, bool(state)))
+            self._metric_checks[key] = check
+            metrics_row.addWidget(check)
+        metrics_row.addStretch(1)
+        modes.addLayout(metrics_row)
         self.unknown_check = QCheckBox(
             "Zobrazit nezn\u00e1m\u00e9 a syst\u00e9mov\u00e9 zdroje")
         self.unknown_check.setChecked(
@@ -804,8 +819,11 @@ class MainWindow(QMainWindow):
         device_layout.setContentsMargins(0, 0, 0, 0)
         device_layout.setSpacing(14)
 
-        # Display preview – wide panel, expands horizontally, keeps aspect ratio
+        # Display preview - wide panel, expands horizontally, keeps aspect ratio
         self.display_preview = DisplayPreview()
+        metrics = self._metrics()
+        self.display_preview.set_metrics_visible(
+            metrics["cpu"], metrics["gpu"], metrics["ram"])
         device_layout.addWidget(self.display_preview, 1)
 
         # Keypad grid – fills remaining width, buttons stretch
@@ -886,10 +904,39 @@ class MainWindow(QMainWindow):
             self._wallpaper_path = path
             self.display_preview.set_wallpaper(QPixmap(str(path)))
 
+    def _metrics(self):
+        raw = self.cfg.get("metrics") or {}
+        return {key: bool(raw.get(key, True)) for key in ("cpu", "gpu", "ram")}
+
+    def _metrics_tuple(self):
+        m = self._metrics()
+        return m["cpu"], m["gpu"], m["ram"]
+
+    def set_metric_visible(self, key, visible):
+        """Turn one telemetry indicator (cpu/gpu/ram) on or off everywhere."""
+        if key not in ("cpu", "gpu", "ram"):
+            return
+        metrics = self._metrics()
+        if metrics[key] == bool(visible):
+            return
+        metrics[key] = bool(visible)
+        self.cfg["metrics"] = metrics
+        config.save_config(self.cfg)
+        self.display_preview.set_metrics_visible(
+            metrics["cpu"], metrics["gpu"], metrics["ram"])
+        self.send_line(protocol.cmd_metrics(*self._metrics_tuple()))
+        frame = self._design_raw()
+        if frame:
+            self._send_wallpaper(frame, "metrics")
+        self.log("sys", "ukazatele CPU=%d GPU=%d RAM=%d" % (
+            1 if metrics["cpu"] else 0,
+            1 if metrics["gpu"] else 0,
+            1 if metrics["ram"] else 0))
+
     def _design_raw(self):
         """Static design frame (wallpaper + chrome) rendered by the PC app."""
         try:
-            return design_frame.build(self._wallpaper_path)
+            return design_frame.build(self._wallpaper_path, self._metrics())
         except Exception as exc:  # noqa: BLE001
             self.log("sys", "design frame failed: %s" % exc)
             return None
@@ -1136,13 +1183,21 @@ class MainWindow(QMainWindow):
     def _auto_port(self):
         available = SerialLink.available_ports()
         last = (self.cfg.get("last_port") or "").strip()
-        if last and last in available:
+        baud = int(self.cfg.get("baud", config.DEFAULT_BAUD))
+        # The board may move to a different COM number: verify the remembered
+        # port with a real handshake and otherwise probe every serial port.
+        if last and last in available and SerialLink.probe_port(last, baud):
             self.log("sys", "using last port %s" % last)
             return last
-        detected = SerialLink.detect_port()
+        detected = SerialLink.detect_port(baud)
         if detected:
+            if last and last in available and last != detected:
+                self.log("sys", "keypad moved %s -> %s" % (last, detected))
             self.log("sys", "auto-detected keypad on %s" % detected)
             return detected
+        if last and last in available:
+            self.log("sys", "using last port %s (no handshake)" % last)
+            return last
         self.log("sys", "no device detected; pick a port in Settings")
         return ""
 
@@ -1424,6 +1479,7 @@ class MainWindow(QMainWindow):
             keymap = self.cfg.get("keymap") or ""
             if keymap:
                 self.send_line("M:%s\n" % keymap)
+            self.send_line(protocol.cmd_metrics(*self._metrics_tuple()))
             self.send_line(protocol.cmd_accent(theme.ACCENT))
             frame = self._design_raw()
             if frame:

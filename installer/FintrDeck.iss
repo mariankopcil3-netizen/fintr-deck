@@ -4,10 +4,10 @@
 
 #define AppName "Fintr Deck"
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.5.0"
 #endif
 #ifndef AppVersion4
-  #define AppVersion4 "1.4.0.0"
+  #define AppVersion4 "1.5.0.0"
 #endif
 
 [Setup]

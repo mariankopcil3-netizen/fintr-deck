@@ -104,9 +104,10 @@ def _arc(draw, cx, cy, r, start, end, color, width=1):
                  fill=color, width=width)
 
 
-def _chrome(draw, accent):
+def _chrome(draw, accent, metrics=None):
     """Static UI layer, coordinates and colours from firmware renderChrome()."""
     label = _lighten(accent, 90)   # firmware accentLabel
+    visible = metrics or {"cpu": True, "gpu": True, "ram": True}
 
     # Encoder gauge tracks (dynamic arcs + values are drawn by the firmware).
     for x0 in (GAUGE_L_X, GAUGE_R_X):
@@ -114,8 +115,10 @@ def _chrome(draw, accent):
              TRACK_COLOR, width=4)
         _text(draw, x0 + 34 - 6, 2, "E1" if x0 == GAUGE_L_X else "E2", label)
 
-    # Telemetry labels + bar tracks (46 px columns).
-    for cx, text in TELEMETRY:
+    # Telemetry labels + bar tracks (46 px columns) - only visible metrics.
+    for (cx, text), key in zip(TELEMETRY, ("cpu", "gpu", "ram")):
+        if not visible.get(key, True):
+            continue
         _text(draw, cx - 9, 2, text, label)
         draw.rectangle([cx - 20, 33, cx + 19, 36], fill=BAR_TRACK)
 
@@ -123,7 +126,7 @@ def _chrome(draw, accent):
     _text(draw, MODE_XY[0], MODE_XY[1], "MODE", label)
 
 
-def build(path):
+def build(path, metrics=None):
     """Wallpaper (or default gradient) + static chrome -> RGB565 bytes."""
     try:
         if path:
@@ -135,5 +138,5 @@ def build(path):
     image = image.convert("RGB")
 
     draw = ImageDraw.Draw(image)
-    _chrome(draw, _accent_rgb())
+    _chrome(draw, _accent_rgb(), metrics)
     return wallpapers.to_rgb565(image)

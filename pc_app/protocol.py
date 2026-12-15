@@ -124,6 +124,12 @@ def cmd_telemetry(cpu=None, gpu=None, ram=None, temp=None):
     return "T:" + ";".join(parts) + "\n"
 
 
+def cmd_metrics(cpu=True, gpu=True, ram=True):
+    """Visibility of the CPU/GPU/RAM indicators on the device display."""
+    return "O:CPU=%d;GPU=%d;RAM=%d\n" % (
+        1 if cpu else 0, 1 if gpu else 0, 1 if ram else 0)
+
+
 def cmd_values(enc1=None, enc2=None, muted1=False, muted2=False):
     """Mixer percentages for the on-device encoder rings."""
     parts = []

@@ -13,7 +13,7 @@ Pythonu (PySide6). Obsah displeje, tapety a telemetrie se přenáší po USB.
 ## Rychlý start
 
 1. **Stáhni** [nejnovější release](../../releases/latest):
-   - **`FintrDeck-Setup-1.4.0.exe`** — doporučený instalátor (Windows 10/11 x64,
+   - **`FintrDeck-Setup-1.5.0.exe`** — doporučený instalátor (Windows 10/11 x64,
      bez admina, jen pro aktuálního uživatele). Vytvoří zástupce na ploše
      a v Start menu, přidá „Flash firmware (ESP32)“ i odinstalátor.
    - `FintrDeck.zip` — přenosná verze bez instalace (stačí rozbalit a spustit
@@ -69,7 +69,9 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
 ### Širokoúhlý 2.25" IPS displej ST7789 (284×76 px)
 - **Živá telemetrie CPU / GPU / RAM** (1 Hz) — NVIDIA přes NVML, AMD a iGPU
   přes Windows PDH, bez práv správce
-- **HUD firmware v5** — obloukové gaugy E1/E2 vlevo a vpravo, tři sloupce
+- **Ukazatele CPU/GPU/RAM** — každý lze v Nastavení samostatně vypnout;
+  skryje se z displeje zařízení i z náhledu (firmware v6 skryté sloupce vůbec nekreslí)
+- **HUD firmware v6** — obloukové gaugy E1/E2 vlevo a vpravo, tři sloupce
   telemetrie uprostřed, aktivní profil a stav připojení; kreslí se jen
   dynamické hodnoty přes dirty rects, takže displej nebliká
 - **Tapety** — 3 dynamické (Sunrise / Fade / Dual Glow) se přepočítávají
@@ -90,6 +92,8 @@ Interaktivní průvodce (spustí se sám při prvním spuštění, znovu v Nasta
   akcent se promítne i na displej zařízení)
 - **interaktivní průvodce** (Product Tour) — po každé funkci, včetně mini
   průvodce přímo v Nastavení; lze kdykoliv spustit znovu
+- auto-detekce portu s ověřením handshake `VER:` na **libovolném COM**
+  (i nezámý USB-serial; přežije změnu čísla portu i výměnu desky), ruční výběr v Nastavení
 - režim simulace (klikací klávesy + enkodéry bez HW), sériový terminál,
   živý náhled displeje, auto-detekce COM portu (VID/PID), auto-reconnect
 
@@ -164,7 +168,7 @@ Instalátor (Inno Setup 6, čeština, per-user bez admina) postavíš:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_installer.ps1
-# -> dist/FintrDeck-Setup-1.4.0.exe (+ .sha256)
+# -> dist/FintrDeck-Setup-1.5.0.exe (+ .sha256)
 ```
 
 ### Test hardwaru (klávesy + enkodéry)
@@ -212,7 +216,7 @@ build_installer.ps1           Inno Setup build → dist/FintrDeck-Setup-x.y.z.ex
 installer/FintrDeck.iss       skript instalátoru (čeština, per-user bez admina)
 pc_app/                       PC konzole (Python + PySide6)
   main.py                     vstupní bod
-  version.py                  verze aplikace (1.4.0)
+  version.py                  verze aplikace (1.5.0)
   build_release.py            PyInstaller build → dist/FintrDeck.zip
   flash_firmware.ps1/.bat     flasher firmwaru (auto port, doplní esptool)
   generate_wallpapers.py      generátor 7 pixel-art tapet
