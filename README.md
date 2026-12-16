@@ -31,14 +31,14 @@ First run:
 - 4×3 matrix of 12 mechanical switches, 3 profiles (EDIT / MEDIA / CODE)
 - App library scanned from Windows with icons; click launches or focuses an app, drag & drop assigns it
 - Hotkey recorder, media keys and text actions
-- **Numpad mode**: the third tab in Device preview overlays the 3×4 grid with a PC numpad (7 8 9 − / 4 5 6 + / 1 2 3 Enter) and sends real numpad scancodes / virtual keys (`VK_NUMPAD0`–`VK_NUMPAD9`, `VK_SUBTRACT`, `VK_ADD`, Numpad Enter) for CAD apps. `0` is on the E2 push or a long press of Num1 (badge `0`); profiles and macros stay untouched, and the device display shows `NUMPAD`
+- **Numpad mode**: the third tab in Device preview overlays the 3×4 grid with a PC numpad (7 8 9 − / 4 5 6 + / 1 2 3 Enter) and sends real numpad scancodes / virtual keys (`VK_NUMPAD0`–`VK_NUMPAD9`, `VK_SUBTRACT`, `VK_ADD`, Numpad Enter) for CAD apps. long press (> 400 ms) gives `/` on `−`, `*` on `+` and `0` on `1` (badges on the keys), and `0` is also on the E2 push; profiles and macros stay untouched, and the device display shows `NUMPAD`
 - Keymap calibration wizard and quick fixes for swapped rows or columns
 
 **Display**
 - 2.25" ST7789 IPS panel, 284×76 px, driven over SPI
 - Live CPU, GPU and RAM usage at 1 Hz (NVIDIA through NVML, AMD and iGPU through Windows PDH; no admin rights needed)
 - Each telemetry indicator (CPU / GPU / RAM) can be turned off in **Settings → Display indicators**. Hidden indicators are removed from the device display and from the app preview
-- Firmware v6 draws only the values that change, so the display does not flicker; firmware v7 switches the MODE field to `NUMPAD` while Numpad mode is active
+- Firmware v6 draws only the values that change, so the display does not flicker; firmware v8 switches the MODE field to `NUMPAD` while Numpad mode is active
 - Three dynamic wallpapers that follow the accent colour, seven pixel-art presets and custom images (284×76 RGB565)
 
 **Encoders**

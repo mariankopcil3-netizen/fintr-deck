@@ -18,7 +18,7 @@
 ### ESP32 -> PC
 ```
 KEY:<znak>            napr. KEY:1 .. KEY:9
-LONG:<znak>           dlouhy stisk v rezimu Numpad (Num1 -> 0)
+LONG:<znak>           dlouhy stisk v rezimu Numpad (>400 ms): 4 -> /, 8 -> *, 9 -> 0
 MACRO:<akce>          napr. MACRO:undo
 ENC1:<pozice>         napr. ENC1:12
 ENC2:<pozice>         napr. ENC2:-3
@@ -57,8 +57,8 @@ E1/E2 na displeji (při změně + keepalive každé 2 s), `P:` přepne profil (1
 při připojení a po každé změně bindings) — firmware odpoví `PAGENAME:<n>:<nazev>`
 a `PROFILE:<n>:<nazev>`,
 `U:1`/`U:0` zapíná/vypíná režim Numpad (firmware odpoví `NUMPAD:0/1`; v režimu
-Numpad displej zobrazí `NUMPAD` místo názvu profilu a klávesa Num1 čeká na
-uvolnění / dlouhý stisk 550 ms -> `LONG:<znak>`),
+Numpad displej zobrazí `NUMPAD` místo názvu profilu a klávesy 4, 8, 9 čekají na
+uvolnění / dlouhý stisk 400 ms -> `LONG:<znak>`),
 `H:<text>` zobrazí testovací text na displeji (5 s, pak se vrátí UI),
 `A:` nastaví akcentní barvu, `F:<znak>` blikne odznakem klávesy,
 `?` vyžádá `VER:<n>`, `M:<12 znaku>` přemapuje matici v pořadí skenování

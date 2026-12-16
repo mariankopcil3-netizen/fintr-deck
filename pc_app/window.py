@@ -1153,7 +1153,9 @@ class MainWindow(QMainWindow):
         keys = QLabel("7   8   9   \u2212\n4   5   6   +\n1   2   3   Enter")
         keys.setStyleSheet(theme.mono_style(16, theme.ACCENT_SOFT, bold=True))
         legend_layout.addWidget(keys)
-        extra = QLabel("E2 stisk = 0     dlouh\u00fd stisk 1 = 0")
+        extra = QLabel("E2 stisk = 0     dlouh\u00fd stisk: 1 = 0, "
+                       "\u2212 = /, + = *")
+        extra.setWordWrap(True)
         extra.setStyleSheet("color: %s; font-size: 10px;" % theme.MUTED)
         legend_layout.addWidget(extra)
         layout.addWidget(legend)
@@ -1766,11 +1768,12 @@ class MainWindow(QMainWindow):
             self.log("act", "numpad %s failed: %s" % (code, exc))
 
     def _handle_numpad_long(self, char):
-        if not self._numpad_mode or char != numpad.LONG_PRESS_CHAR:
+        code = numpad.secondary_code_for(char)
+        if not self._numpad_mode or not code:
             return
         self.keypad.flash(char)
         self.display_preview.flash_key(char)
-        self._send_numpad(numpad.ZERO_CODE, "long")
+        self._send_numpad(code, "long")
 
     def handle_encoder(self, enc_id, pos):
         if enc_id == 1:

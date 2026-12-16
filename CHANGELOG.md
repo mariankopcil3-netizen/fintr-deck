@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.7.0 (2026-12-16)
+
+### Numpad: sekundární operátory a oprava zobrazení záložky
+- **Dlouhý stisk (> 400 ms)** v režimu Numpad: tlačítko `−` (`NumSub`) pošle `/`
+  (`VK_DIVIDE`), tlačítko `+` (`NumAdd`) pošle `*` (`VK_MULTIPLY`), tlačítko `1`
+  (`Num1`) pošle `0` (`VK_NUMPAD0`). V náhledu mají klávesy malý odznak `/`, `*`, `0`.
+- Firmware v8: dlouhý stisk pro znaky `4`, `8`, `9` (400 ms, krátký stisk se
+  odešle až při uvolnění, dlouhý pošle jen `LONG:<znak>`).
+- Oprava zobrazení záložky Numpad: zástupce na ploše spouštěl starý
+  `dist\FintrDeck\FintrDeck.exe` (v1.5.0), protože předchozí build nemohl přepsat
+  běžící exe. `dist\FintrDeck` se nyní aktualizuje z čerstvého buildu.
+
 ## v1.6.0 (2026-12-16)
 
 ### Režim Numpad (numerický blok)

@@ -163,6 +163,8 @@ NUMPAD_KEYS = {
     "Num9": (0x69, 0x49, False),
     "NumSub": (0x6D, 0x4A, False),
     "NumAdd": (0x6B, 0x4E, False),
+    "NumDiv": (0x6F, 0x35, True),
+    "NumMul": (0x6A, 0x37, False),
     "NumEnter": (0x0D, 0x1C, True),
 }
 

@@ -12,7 +12,7 @@ Co je v teto slozce (portable zip)
 
 Instalator (doporuceno)
 -----------------------
-Stahni FintrDeck-Setup-1.6.0.exe a spust - nainstaluje se jen pro aktualniho
+Stahni FintrDeck-Setup-1.7.0.exe a spust - nainstaluje se jen pro aktualniho
 uzivatele (bez admina) do %LOCALAPPDATA%\Programs\FintrDeck, vytvori zkratky
 na plose a v Start menu, prida Start Menu -> Flash firmware (ESP32) a
 odinstalator. Nastaveni v %APPDATA%\KeypadApp zustane i po odinstalaci.
@@ -46,9 +46,10 @@ flashuje se na adresu 0x0. Funguje i na úplně prázdné ESP32.
 3. Pretahni aplikaci z knihovny na klavesu - binding se hned ulozi.
 4. E1 = systemova hlasitost, E2 = hlasitost aplikace / scroll / zoom / hotkey (Nastaveni).
 5. V Nastaveni -> Ukazatele na displeji lze jednotlive vypnout CPU, GPU a RAM.
-6. Zalozka Numpad v Device preview prepne 3x4 mrizku na numericky blok (0 = stisk E2
-   nebo dlouhy stisk Num1); puvodni makra zustanou netknuta. Pro indikaci NUMPAD
-   na fyzickem displeji nahraj firmware v7.
+6. Zalozka Numpad v Device preview prepne 3x4 mrizku na numericky blok: 0 = stisk
+   E2 nebo dlouhy stisk Num1, / = dlouhy stisk -, * = dlouhy stisk + (nad 400 ms).
+   Puvodni makra zustanou netknuta. Pro indikaci NUMPAD na fyzickem displeji
+   nahraj firmware v8.
 
 Kde jsou data a co aplikace dela s siti
 ---------------------------------------

@@ -76,9 +76,13 @@ byte COL_PINS[3] = {22, 12, 13};
 
 // Wallpaper transfer block size, must match pc_app/protocol.py
 #define WP_BLOCK_BYTES 768
-#define FIRMWARE_VERSION 7
-#define NUMPAD_LONG_MS 550
-#define NUMPAD_LONG_CHAR '9'   // PC Numpad layout: grid char 9 = Num1
+#define FIRMWARE_VERSION 8
+#define NUMPAD_LONG_MS 400
+// PC Numpad layout long-press keys: '4' = NumSub -> /, '8' = NumAdd -> *,
+// '9' = Num1 -> 0.
+static inline bool numpadLongKey(char key) {
+  return key == '4' || key == '8' || key == '9';
+}
 
 // Serial-driven hardware bring-up (B/C/R/I/P/E/K/Q/S commands).
 #define BRINGUP 1
@@ -911,9 +915,9 @@ void sendProfile(void) {
 static char lastKeyChar = 0;
 static unsigned long lastKeyMs = 0;
 
-// Numpad Num1 (grid char '9') long-press -> PC sends Num0. While Numpad mode
-// is active the short press is deferred until release, so a long press emits
-// only LONG:<char> (no stray Num1 before Num0).
+// Numpad long-press keys (grid chars 4, 8, 9) -> PC sends secondary operators
+// (/ , * , 0). While Numpad mode is active their short press is deferred until
+// release, so a long press emits only LONG:<char> (no stray short key first).
 static bool numLongPending = false;
 static bool numLongFired = false;
 static uint8_t numLongRow = 0;
@@ -1014,7 +1018,7 @@ void handleKeypad(void) {
           // Ghosting from 3+ simultaneous keys is physical on a diode-less
           // matrix - report it, but never act on it.
           Serial.printf("KEY:IGNORED:%c\n", keys[r][c]);
-        } else if (numpadMode && keys[r][c] == NUMPAD_LONG_CHAR) {
+        } else if (numpadMode && numpadLongKey(keys[r][c])) {
           numLongPending = true;
           numLongFired = false;
           numLongRow = r;
