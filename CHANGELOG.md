@@ -1,5 +1,18 @@
 # Changelog
 
+## Hardware documentation update (2026-12-16)
+
+- Added the **KiCad 10 Stream Deck keyboard project** (`hardware/pcb/kicad/`):
+  `KeyPad.kicad_pro`, `.kicad_sch`, `.kicad_pcb` + bottom-copper PDFs
+  (`KeyPad-B_Cu.pdf`, `KeyPad-B_Cu - mirrored.pdf`).
+- Added all four printable **Fusion 360 STEP parts** (`hardware/3d_model_fusion360/parts/`):
+  `Kryt-klavesnice.step`, `Kryt-enkodery.step`, `Krabicka.step`, `Kryt-display.step`.
+- Added complete 3D model preview (`docs/images/3d-model.png`,
+  `hardware/3d_model_fusion360/preview.png`) and an English dimensional
+  reference (`keypad_v4_dimensions.md`).
+- Rewrote the main README and hardware documentation in English; added
+  `FintrDeck-Hardware.zip` to the v1.5.0 release.
+
 ## v1.5.0 (2026-12-15)
 
 ### Ukazatele CPU / GPU / RAM lze vypnout

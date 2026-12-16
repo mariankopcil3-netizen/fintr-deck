@@ -2,7 +2,7 @@
 # ---------------------------------------------------------------
 # Generuje: krabičku (vana + galerie ESP32), nový Kryt klávesnice (91x62x5),
 # novou enkodérovou desku (29,5x62x6), vratko DevKitu a referenční těla PCB + DevKit.
-# Rozměry odpovídají hardware/3d_model_fusion360/keypad_v4_rozmery.md
+# Rozměry odpovídají hardware/3d_model_fusion360/keypad_v4_dimensions.md
 # Spuštění: Fusion 360 -> Utilities -> Scripts and Add-Ins -> + -> vybrat tento soubor -> Run
 # Jednotky: skript počítá v mm (interně převádí na cm).
 
@@ -324,7 +324,7 @@ def run(context):
             'Vratko DevKit + referenční těla PCB a DevKit.\n\n'
             'Heat-set vložky: 14x M3 (Ø4,2), 4x M2,5 (Ø3,5).\n'
             'Šrouby: M3 do Krytu/enkódérové desky, M2,5 do PCB, M3x10 do vratka.\n'
-            'Detaily: keypad_v4_rozmery.md')
+            'Detaily: keypad_v4_dimensions.md')
     except:
         if ui:
             ui.messageBox('Selhalo:\n{}'.format(traceback.format_exc()))
