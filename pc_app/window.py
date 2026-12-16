@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog,
 import actions
 import config
 import design_frame
+import numpad
 import protocol
 import rescue
 import telemetry
@@ -662,6 +663,7 @@ class MainWindow(QMainWindow):
 
         self.current_profile = 0
         self.selected_key = "1"
+        self._numpad_mode = False
         self.last_enc1 = None
         self.last_enc2 = None
         self.sim_enabled = True
@@ -802,7 +804,7 @@ class MainWindow(QMainWindow):
         head = QHBoxLayout()
         head.addWidget(QLabel(theme.caption("Device preview")))
         self.left_seg = SegmentedControl()
-        self.left_seg.set_names(["Za\u0159\u00edzen\u00ed", "Tapety"], 0)
+        self.left_seg.set_names(["Za\u0159\u00edzen\u00ed", "Tapety", "Numpad"], 0)
         self.left_seg.changed.connect(self._switch_left_tab)
         head.addWidget(self.left_seg)
         head.addStretch(1)
@@ -879,10 +881,17 @@ class MainWindow(QMainWindow):
         return card
 
     def _switch_left_tab(self, index):
-        if self.left_stack.currentIndex() == index:
+        # Tabs: 0 = Devices, 1 = Wallpapers, 2 = Numpad overlay on Devices.
+        if hasattr(self, "left_seg"):
+            self.left_seg.set_current(index)
+        numpad_active = index == 2
+        stack_index = 1 if index == 1 else 0
+        if self._numpad_mode != numpad_active:
+            self._set_numpad_mode(numpad_active)
+        if self.left_stack.currentIndex() == stack_index:
             return
-        self.left_stack.setCurrentIndex(index)
-        if index == 1:
+        self.left_stack.setCurrentIndex(stack_index)
+        if stack_index == 1:
             self.wallpaper_panel.refresh()
         self._fade_cover.setGeometry(self.left_stack.rect())
         self._fade_cover.raise_()
@@ -891,6 +900,27 @@ class MainWindow(QMainWindow):
         self._fade_anim.setStartValue(1.0)
         self._fade_anim.setEndValue(0.0)
         self._fade_anim.start()
+
+    def _set_numpad_mode(self, active):
+        """Non-destructive Numpad overlay (profiles/bindings stay untouched)."""
+        active = bool(active)
+        self._numpad_mode = active
+        self.keypad.set_numpad_mode(active)
+        self.display_preview.set_numpad(active)
+        if hasattr(self, "numpad_info"):
+            self.library.setVisible(not active)
+            self.segment.setVisible(not active)
+            self.inspector.setVisible(not active)
+            self.numpad_info.setVisible(active)
+        if hasattr(self, "enc2_widget"):
+            self.enc2_widget.set_drops_enabled(not active)
+            self.enc2_widget.set_badge(
+                numpad.E2_BADGE if active else "",
+                "Stisk E2 v re\u017eimu Numpad = 0")
+        if hasattr(self, "keypad"):
+            self._refresh_bindings()
+        self.send_line(protocol.cmd_numpad(active))
+        self.log("sys", "numpad mode %s" % ("on" if active else "off"))
 
     # ------------------------------------------------------------ wallpapers
     def _restore_wallpaper(self):
@@ -1068,6 +1098,10 @@ class MainWindow(QMainWindow):
         self.library.scan_finished.connect(self._refresh_bindings)
         layout.addWidget(self.library, 1)
 
+        self.numpad_info = self._build_numpad_info()
+        self.numpad_info.hide()
+        layout.insertWidget(0, self.numpad_info, 1)
+
         # Profilové přepínače
         self.segment = SegmentedControl()
         self.segment.changed.connect(self._on_profile_changed)
@@ -1088,6 +1122,49 @@ class MainWindow(QMainWindow):
 
         self._sync_min_height()
         return column
+
+    def _build_numpad_info(self):
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 16, 18, 18)
+        layout.setSpacing(10)
+
+        layout.addWidget(QLabel(theme.caption("Syst\u00e9mov\u00fd re\u017eim")))
+        title = QLabel("Numpad je aktivn\u00ed")
+        title.setStyleSheet("color: %s; font-size: 20px; font-weight: 700;"
+                            % theme.TEXT)
+        layout.addWidget(title)
+        desc = QLabel(
+            "Tla\u010d\u00edtka jsou zam\u010den\u00e1 proti p\u0159eta\u017een\u00ed "
+            "aplikac\u00ed a odes\u00edlaj\u00ed skute\u010dn\u00e9 kl\u00e1vesy "
+            "numerick\u00e9ho bloku. P\u016fvodn\u00ed profil ani makra "
+            "se nem\u011bn\u00ed \u2013 po n\u00e1vratu na Za\u0159\u00edzen\u00ed "
+            "se okam\u017eit\u011b obnov\u00ed.")
+        desc.setWordWrap(True)
+        desc.setStyleSheet("color: %s; font-size: 11px;" % theme.MUTED)
+        layout.addWidget(desc)
+
+        legend = QFrame()
+        legend.setObjectName("inner")
+        legend_layout = QVBoxLayout(legend)
+        legend_layout.setContentsMargins(14, 12, 14, 12)
+        legend_layout.setSpacing(6)
+        keys = QLabel("7   8   9   \u2212\n4   5   6   +\n1   2   3   Enter")
+        keys.setStyleSheet(theme.mono_style(16, theme.ACCENT_SOFT, bold=True))
+        legend_layout.addWidget(keys)
+        extra = QLabel("E2 stisk = 0     dlouh\u00fd stisk 1 = 0")
+        extra.setStyleSheet("color: %s; font-size: 10px;" % theme.MUTED)
+        legend_layout.addWidget(extra)
+        layout.addWidget(legend)
+
+        hint = QLabel("P\u0159epni zp\u011bt na z\u00e1lo\u017eku "
+                      "Za\u0159\u00edzen\u00ed pro \u00fapravu maker.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: %s; font-size: 10px;" % theme.DIM)
+        layout.addWidget(hint)
+        layout.addStretch(1)
+        return card
 
     def _sync_min_height(self):
         shown = not self.terminal_card.isHidden()
@@ -1257,8 +1334,9 @@ class MainWindow(QMainWindow):
                 "Virtu\u00e1ln\u00ed displej",
                 "N\u00e1hled zrcadl\u00ed re\u00e1ln\u00fd ST7789 284\u00d776: "
                 "oblouky E1/E2, \u017eivou telemetrii CPU/GPU/RAM a n\u00e1zev "
-                "profilu. P\u0159ep\u00edna\u010d Za\u0159\u00edzen\u00ed | Tapety "
-                "p\u0159ep\u00edn\u00e1 mezi n\u00e1hledem a galeri\u00ed tapet.",
+                "profilu. P\u0159ep\u00edna\u010d Za\u0159\u00edzen\u00ed | Tapety | "
+                "Numpad p\u0159ep\u00edn\u00e1 mezi n\u00e1hledem, galeri\u00ed "
+                "tapet a numerick\u00fdm blokem.",
                 [lambda: self.left_seg, lambda: self.display_preview]),
             tour.Step(
                 "Matice tla\u010d\u00edtek",
@@ -1476,6 +1554,7 @@ class MainWindow(QMainWindow):
             self._push_page_names()
             self._refresh_audio_label()
             self.send_line("?\n")
+            self.send_line(protocol.cmd_numpad(self._numpad_mode))
             keymap = self.cfg.get("keymap") or ""
             if keymap:
                 self.send_line("M:%s\n" % keymap)
@@ -1520,6 +1599,8 @@ class MainWindow(QMainWindow):
             self.handle_encoder_switch(payload["id"])
         elif kind == "profile":
             self.select_profile(payload["index"])
+        elif kind == "long":
+            self._handle_numpad_long(payload["char"])
         elif kind == "display":
             self.display_preview.set_pc(payload["text"][:30])
         elif kind == "wp":
@@ -1567,10 +1648,12 @@ class MainWindow(QMainWindow):
             can_add=len(names) < protocol.PROFILE_COUNT,
         )
         self.display_preview.set_profile(profile.get("name", "?"))
-        for char in self.keypad.buttons:
-            action = profile["keys"].get(char, {"type": "none"})
-            summary, icon, glyph = self._key_visual(action)
-            self.keypad.set_summary(char, summary, icon, glyph)
+        self.display_preview.set_numpad(self._numpad_mode)
+        if not self._numpad_mode:
+            for char in self.keypad.buttons:
+                action = profile["keys"].get(char, {"type": "none"})
+                summary, icon, glyph = self._key_visual(action)
+                self.keypad.set_summary(char, summary, icon, glyph)
         self.keypad.select(self.selected_key)
         self.inspector.load(profile, self.selected_key)
         if hasattr(self, "key_count_label"):
@@ -1647,6 +1730,15 @@ class MainWindow(QMainWindow):
                 return
             self._last_hw_key = char
             self._last_hw_key_ms = now
+        if self._numpad_mode:
+            self.keypad.flash(char)
+            self.display_preview.flash_key(char)
+            if source != "hw":
+                self.send_line(protocol.cmd_flash(char))
+            code = numpad.code_for(char)
+            if code:
+                self._send_numpad(code, source)
+            return
         self.selected_key = char
         self.keypad.select(char)
         self.keypad.flash(char)
@@ -1661,6 +1753,24 @@ class MainWindow(QMainWindow):
             actions.execute_action(action, self._ctx)
         except Exception as exc:  # noqa: BLE001 - a bad binding must not kill the app
             self.log("act", "key %s action failed: %s" % (char, exc))
+
+    def _send_numpad(self, code, source=""):
+        label = numpad.label_for(code)
+        if self.dry_run:
+            self.log("act", "[dry] numpad %s (%s)" % (label, code))
+            return
+        try:
+            actions.send_numpad(code)
+            self.log("act", "numpad %s (%s)" % (label, code))
+        except Exception as exc:  # noqa: BLE001
+            self.log("act", "numpad %s failed: %s" % (code, exc))
+
+    def _handle_numpad_long(self, char):
+        if not self._numpad_mode or char != numpad.LONG_PRESS_CHAR:
+            return
+        self.keypad.flash(char)
+        self.display_preview.flash_key(char)
+        self._send_numpad(numpad.ZERO_CODE, "long")
 
     def handle_encoder(self, enc_id, pos):
         if enc_id == 1:
@@ -1702,6 +1812,9 @@ class MainWindow(QMainWindow):
             self._apply_app_volume(delta2)
 
     def handle_encoder_switch(self, enc_id):
+        if self._numpad_mode and enc_id == 2:
+            self._send_numpad(numpad.ZERO_CODE, "E2")
+            return
         if enc_id == 1:
             self._mute_toggle()
         else:
@@ -1797,7 +1910,7 @@ class MainWindow(QMainWindow):
 
     def _e2_entry_dropped(self, entry):
         """App dropped from the library onto the E2 card -> app volume mode."""
-        if not isinstance(entry, dict):
+        if self._numpad_mode or not isinstance(entry, dict):
             return
         action = entry.get("action") or {}
         process = (action.get("process")
@@ -2024,7 +2137,7 @@ class MainWindow(QMainWindow):
         self.handle_key(char, source="sim")
 
     def _entry_dropped(self, char, entry):
-        if char not in self.keypad.buttons:
+        if self._numpad_mode or char not in self.keypad.buttons:
             return
         self.selected_key = char
         self.keypad.select(char)
@@ -2032,7 +2145,7 @@ class MainWindow(QMainWindow):
         self._assign_entry(entry)
 
     def _assign_entry(self, entry):
-        if not isinstance(entry, dict):
+        if self._numpad_mode or not isinstance(entry, dict):
             return
         action = None
         prompt = entry.get("prompt")

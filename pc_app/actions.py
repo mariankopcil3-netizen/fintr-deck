@@ -14,6 +14,7 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 INPUT_KEYBOARD = 1
+KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -145,6 +146,49 @@ def send_text(text):
             inp.u.ki.time = 0
             inp.u.ki.dwExtraInfo = None
             user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(_INPUT))
+
+
+# PC numpad keys: action code -> (virtual key, scan code, extended key).
+# VK_NUMPAD0..VK_NUMPAD9 / VK_SUBTRACT / VK_ADD / VK_RETURN (numpad Enter).
+NUMPAD_KEYS = {
+    "Num0": (0x60, 0x52, False),
+    "Num1": (0x61, 0x4F, False),
+    "Num2": (0x62, 0x50, False),
+    "Num3": (0x63, 0x51, False),
+    "Num4": (0x64, 0x4B, False),
+    "Num5": (0x65, 0x4C, False),
+    "Num6": (0x66, 0x4D, False),
+    "Num7": (0x67, 0x47, False),
+    "Num8": (0x68, 0x48, False),
+    "Num9": (0x69, 0x49, False),
+    "NumSub": (0x6D, 0x4A, False),
+    "NumAdd": (0x6B, 0x4E, False),
+    "NumEnter": (0x0D, 0x1C, True),
+}
+
+
+def send_numpad(code):
+    """Send a real PC numpad key (VK + scancode) to the focused window."""
+    spec = NUMPAD_KEYS.get(code)
+    if spec is None:
+        raise ValueError("unknown numpad code '%s'" % code)
+    vk, scan, extended = spec
+    for up in (False, True):
+        inp = _INPUT()
+        inp.type = INPUT_KEYBOARD
+        inp.u.ki.wVk = vk
+        inp.u.ki.wScan = scan
+        flags = KEYEVENTF_KEYUP if up else 0
+        if extended:
+            flags |= KEYEVENTF_EXTENDEDKEY
+        inp.u.ki.dwFlags = flags
+        inp.u.ki.time = 0
+        inp.u.ki.dwExtraInfo = None
+        sent = user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(_INPUT))
+        if sent != 1:
+            raise OSError("SendInput failed (error %d)" % ctypes.get_last_error())
+        if not up:
+            time.sleep(0.01)
 
 
 def send_media(code):

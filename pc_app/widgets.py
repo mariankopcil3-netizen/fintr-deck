@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QGraphicsDropShadowEffect,
                                QPushButton, QSizePolicy, QStackedWidget,
                                QVBoxLayout, QWidget)
 
+import numpad
 import theme
 from protocol import KEY_MATRIX
 
@@ -54,6 +55,8 @@ class KeyButton(QPushButton):
         self._summary = "---"
         self._icon = None
         self._glyph = ""
+        self._numpad_label = None
+        self._numpad_badge = ""
         self._flash = False
         self._flash_level = 0.0
         self._hover = False
@@ -91,7 +94,7 @@ class KeyButton(QPushButton):
         layout.addStretch(1)
         self.icon_label = QLabel(self)
         self.icon_label.setAlignment(Qt.AlignCenter)
-        self.icon_label.setFixedSize(36, 36)
+        self.icon_label.setFixedSize(72, 44)
         # Decorative children never swallow drag/drop events aimed at the key.
         self.icon_label.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -120,7 +123,23 @@ class KeyButton(QPushButton):
         self._apply_text()
         self.update()
 
+    def set_numpad(self, label=None, badge=""):
+        """Overlay a Numpad key label (None restores the normal summary)."""
+        self._numpad_label = label
+        self._numpad_badge = badge or ""
+        self._apply_content()
+        self._apply_text()
+        self.update()
+
     def _apply_content(self):
+        if self._numpad_label is not None:
+            px = 30 if len(self._numpad_label) == 1 else 18
+            self.icon_label.setStyleSheet(
+                "color: %s; font-family: '%s'; font-weight: 700;"
+                " font-size: %dpx; background: transparent;"
+                % (theme.TEXT, theme.MONO, px))
+            self.icon_label.setText(self._numpad_label)
+            return
         if self._icon is not None and not self._icon.isNull():
             pixmap = self._icon.pixmap(QSize(36, 36))
             pixmap = pixmap.scaled(36, 36, Qt.KeepAspectRatio,
@@ -137,6 +156,13 @@ class KeyButton(QPushButton):
             self.icon_label.clear()
 
     def _apply_text(self):
+        if self._numpad_label is not None:
+            self.text_label.setText("")
+            tip = "Key %s \u2014 Numpad %s" % (self.char, self._numpad_label)
+            if self._numpad_badge:
+                tip += " (dlouh\u00fd stisk = %s)" % self._numpad_badge
+            self.setToolTip(tip)
+            return
         full = prettify(self._summary)
         self.text_label.setToolTip(full)
         self.setToolTip("Key %s \u2014 %s" % (self.char, full))
@@ -276,6 +302,21 @@ class KeyButton(QPushButton):
         painter.setFont(font)
         painter.setPen(QColor(theme.TEXT))
         painter.drawText(chip, Qt.AlignCenter, self.char)
+
+        if self._numpad_label is not None and self._numpad_badge:
+            badge = QRectF(rect.right() - 28, rect.top() + 8, 20, 17)
+            badge_path = QPainterPath()
+            badge_path.addRoundedRect(badge, 6, 6)
+            badge_fill = QColor(accent)
+            badge_fill.setAlpha(38)
+            painter.fillPath(badge_path, badge_fill)
+            painter.strokePath(badge_path, QPen(QColor(accent), 1.0))
+            font = QFont(theme.MONO)
+            font.setPixelSize(10)
+            font.setBold(True)
+            painter.setFont(font)
+            painter.setPen(QColor(theme.ACCENT_SOFT))
+            painter.drawText(badge, Qt.AlignCenter, self._numpad_badge)
         painter.end()
 
 
@@ -298,6 +339,17 @@ class KeypadGrid(QWidget):
                 grid.addWidget(button, row, col)
                 self.buttons[ch] = button
         self._selected = None
+        self.numpad_mode = False
+
+    def set_numpad_mode(self, active):
+        self.numpad_mode = bool(active)
+        self._set_drop_target(None)
+        for char, button in self.buttons.items():
+            if self.numpad_mode:
+                label, _code, badge = numpad.LAYOUT[char]
+                button.set_numpad(label, badge)
+            else:
+                button.set_numpad(None)
 
     def set_summary(self, char, text, icon=None, glyph=""):
         button = self.buttons.get(char)
@@ -313,7 +365,7 @@ class KeypadGrid(QWidget):
         if self._selected and self._selected in self.buttons:
             self.buttons[self._selected].set_selected(False)
         self._selected = char
-        if char in self.buttons:
+        if char in self.buttons and not self.numpad_mode:
             self.buttons[char].set_selected(True)
 
     def _drop_child(self, event):
@@ -332,11 +384,17 @@ class KeypadGrid(QWidget):
             button.set_drop_hover(True)
 
     def dragEnterEvent(self, event):  # noqa: N802 - Qt naming
+        if self.numpad_mode:
+            event.ignore()
+            return
         if event.mimeData().hasFormat(MIME_ENTRY):
             event.acceptProposedAction()
             self._set_drop_target(self._drop_child(event))
 
     def dragMoveEvent(self, event):  # noqa: N802 - Qt naming
+        if self.numpad_mode:
+            event.ignore()
+            return
         if event.mimeData().hasFormat(MIME_ENTRY):
             event.acceptProposedAction()
             self._set_drop_target(self._drop_child(event))
@@ -346,6 +404,9 @@ class KeypadGrid(QWidget):
 
     def dropEvent(self, event):  # noqa: N802 - Qt naming
         self._set_drop_target(None)
+        if self.numpad_mode:
+            event.ignore()
+            return
         if not event.mimeData().hasFormat(MIME_ENTRY):
             return
         try:
@@ -366,6 +427,7 @@ class DisplayPreview(QWidget):
         self.setMinimumSize(240, 64)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.profile = "EDIT"
+        self.numpad = False
         self.meter1 = (0, "--")
         self.meter2 = (0, "--")
         self.wallpaper = None
@@ -411,6 +473,13 @@ class DisplayPreview(QWidget):
 
     def set_profile(self, name):
         self.profile = (name or "?")[:5]
+        self.update()
+
+    def set_numpad(self, active):
+        active = bool(active)
+        if active == self.numpad:
+            return
+        self.numpad = active
         self.update()
 
     def set_encoder(self, enc_id, pos):
@@ -630,7 +699,8 @@ class DisplayPreview(QWidget):
         painter.setFont(self._font(13, True))
         painter.setPen(QColor(theme.ACCENT))
         painter.drawText(QRectF(72, 50, 140, 20),
-                         Qt.AlignCenter, self.profile)
+                         Qt.AlignCenter,
+                         "NUMPAD" if self.numpad else self.profile)
 
         painter.restore()
 
@@ -819,6 +889,7 @@ class EncoderCard(QFrame):
                  accept_drops=False, subtitle=""):
         super().__init__(parent)
         self.enc_id = enc_id
+        self.drops_enabled = bool(accept_drops)
         self.setObjectName("inner")
 
         layout = QVBoxLayout(self)
@@ -837,6 +908,17 @@ class EncoderCard(QFrame):
         self.title_label.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         top.addWidget(self.title_label)
+        self.badge = QLabel("")
+        self.badge.setAlignment(Qt.AlignCenter)
+        self.badge.setStyleSheet(
+            "color: %s; font-family: '%s'; font-size: 10px; font-weight: 700;"
+            " background: rgba(168, 85, 247, 38); border: 1px solid %s;"
+            " border-radius: 6px; padding: 1px 6px;"
+            % (theme.ACCENT_SOFT, theme.MONO, theme.ACCENT))
+        self.badge.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.badge.hide()
+        top.addWidget(self.badge)
         self._tabs = None
         if tabs:
             self._tabs = SegmentedControl(compact=True)
@@ -940,6 +1022,18 @@ class EncoderCard(QFrame):
         self.target_label.setText(text)
         self.target_label.setToolTip(text)
 
+    def set_badge(self, text, tooltip=""):
+        """Small accent badge in the card header (hidden when text is empty)."""
+        text = (text or "").strip()
+        self.badge.setText(text)
+        self.badge.setVisible(bool(text))
+        self.badge.setToolTip(tooltip)
+
+    def set_drops_enabled(self, enabled):
+        self.drops_enabled = bool(enabled)
+        if not self.drops_enabled:
+            self._set_drop_hover(False)
+
     # ---- drag & drop (App library entry) --------------------------------
     def _set_drop_hover(self, on):
         if bool(self.property("dropHover")) == bool(on):
@@ -949,6 +1043,9 @@ class EncoderCard(QFrame):
         self.style().polish(self)
 
     def dragEnterEvent(self, event):  # noqa: N802 - Qt naming
+        if not self.drops_enabled:
+            event.ignore()
+            return
         if event.mimeData().hasFormat(MIME_ENTRY):
             self._set_drop_hover(True)
             event.acceptProposedAction()
@@ -958,6 +1055,9 @@ class EncoderCard(QFrame):
 
     def dropEvent(self, event):  # noqa: N802 - Qt naming
         self._set_drop_hover(False)
+        if not self.drops_enabled:
+            event.ignore()
+            return
         if not event.mimeData().hasFormat(MIME_ENTRY):
             return
         try:

@@ -76,7 +76,9 @@ byte COL_PINS[3] = {22, 12, 13};
 
 // Wallpaper transfer block size, must match pc_app/protocol.py
 #define WP_BLOCK_BYTES 768
-#define FIRMWARE_VERSION 6
+#define FIRMWARE_VERSION 7
+#define NUMPAD_LONG_MS 550
+#define NUMPAD_LONG_CHAR '9'   // PC Numpad layout: grid char 9 = Num1
 
 // Serial-driven hardware bring-up (B/C/R/I/P/E/K/Q/S commands).
 #define BRINGUP 1
@@ -200,6 +202,7 @@ int32_t reported2 = 0;
 char lastPressedKey = 0;
 
 int activeProfile = 0;
+bool numpadMode = false;   // PC Numpad overlay (U:1/U:0); display shows NUMPAD
 int telemetryCpu  = -1;
 int telemetryGpu  = -1;
 int telemetryRam  = -1;
@@ -816,7 +819,7 @@ static void drawTelemetryField(uint8_t id, int16_t cx, int value, bool visible) 
 }
 
 static void drawProfileField(void) {
-  const char *name = profileNames[activeProfile];
+  const char *name = numpadMode ? "NUMPAD" : profileNames[activeProfile];
   if (!fieldBegin(5, MODE_X, MODE_Y, 140, 22, name)) return;
   canvasTextCentered(name, 70, 3, accentColor, 2);
   fieldCommit(5, name);
@@ -908,6 +911,31 @@ void sendProfile(void) {
 static char lastKeyChar = 0;
 static unsigned long lastKeyMs = 0;
 
+// Numpad Num1 (grid char '9') long-press -> PC sends Num0. While Numpad mode
+// is active the short press is deferred until release, so a long press emits
+// only LONG:<char> (no stray Num1 before Num0).
+static bool numLongPending = false;
+static bool numLongFired = false;
+static uint8_t numLongRow = 0;
+static uint8_t numLongCol = 0;
+static unsigned long numLongStartMs = 0;
+
+static void emitLongKey(char key) {
+  if (key == 0) return;
+  unsigned long now = millis();
+  lastKeyChar = key;
+  lastKeyMs = now;
+  lastPressedKey = key;
+  Serial.printf("LONG:%c\n", key);
+  flashActive = true;
+  flashStart = now;
+  flashKeyChar = key;
+  if (!wpReceiving) {
+    updateValues(false);
+    drawFlashBorder();
+  }
+}
+
 static void emitKey(char key) {
   if (key == 0) return;
 
@@ -945,6 +973,16 @@ void handleKeypad(void) {
   unsigned long now = millis();
   if (now < 500) return;      // settle: pins float right after reset
 
+  if (numpadMode && numLongPending) {
+    if (!keyStableState[numLongRow][numLongCol]) {
+      numLongPending = false;
+      numLongFired = false;
+    } else if (!numLongFired && (now - numLongStartMs) >= NUMPAD_LONG_MS) {
+      numLongFired = true;
+      emitLongKey(keys[numLongRow][numLongCol]);
+    }
+  }
+
   for (uint8_t r = 0; r < 4; r++) {
     // All rows idle HIGH; only the scanned row goes LOW. 20 us settle absorbs
     // breadboard wire capacitance, then all three columns are read and the
@@ -959,7 +997,15 @@ void handleKeypad(void) {
       } else if (pressed != keyStableState[r][c] &&
                  (now - keyLastDebounceMs[r][c]) >= KEY_DEBOUNCE_MS) {
         keyStableState[r][c] = pressed;
-        if (!pressed) continue;
+        if (!pressed) {
+          if (numpadMode && numLongPending &&
+              r == numLongRow && c == numLongCol) {
+            if (!numLongFired) emitKey(keys[r][c]);
+            numLongPending = false;
+            numLongFired = false;
+          }
+          continue;
+        }
         uint8_t held = 0;
         for (uint8_t rr = 0; rr < 4; rr++)
           for (uint8_t cc = 0; cc < 3; cc++)
@@ -968,6 +1014,12 @@ void handleKeypad(void) {
           // Ghosting from 3+ simultaneous keys is physical on a diode-less
           // matrix - report it, but never act on it.
           Serial.printf("KEY:IGNORED:%c\n", keys[r][c]);
+        } else if (numpadMode && keys[r][c] == NUMPAD_LONG_CHAR) {
+          numLongPending = true;
+          numLongFired = false;
+          numLongRow = r;
+          numLongCol = c;
+          numLongStartMs = now;
         } else {
           emitKey(keys[r][c]);
         }
@@ -1221,6 +1273,8 @@ void handleCommand(const char *line) {
     // App handshake: always cancels stuck calibration / raw debug modes so the
     // keypad can never stay deaf.
     resetKeypadState();
+    numLongPending = false;
+    numLongFired = false;
     if (calibActive) {
       calibActive = false;
       Serial.println(F("CAL:ABORT"));
@@ -1527,6 +1581,20 @@ void handleCommand(const char *line) {
     lastValueRefresh = 0;
     Serial.printf("METRICS:%d%d%d\n", showMetricCpu ? 1 : 0,
                   showMetricGpu ? 1 : 0, showMetricRam ? 1 : 0);
+    return;
+  }
+  if (line[0] == 'U' && line[1] == ':') {
+    // U:1 / U:0 -> PC Numpad overlay; MODE field shows NUMPAD while active.
+    bool on = line[2] == '1';
+    if (on != numpadMode) {
+      numpadMode = on;
+      numLongPending = false;
+      numLongFired = false;
+      lastKeyChar = 0;
+      if (!wpReceiving) updateValues(true);
+    }
+    lastValueRefresh = 0;
+    Serial.printf("NUMPAD:%d\n", numpadMode ? 1 : 0);
     return;
   }
   if (line[0] == 'P' && line[1] == ':') {

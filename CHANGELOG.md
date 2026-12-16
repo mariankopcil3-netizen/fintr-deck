@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.0 (2026-12-16)
+
+### Režim Numpad (numerický blok)
+- V hlavičce **Device preview** přibyla třetí záložka **Numpad** (vedle Zařízení a Tapety).
+  Je to nedestruktivní vrstva: původní profily, makra ani `bindings.json` se nemění
+  a po přepnutí zpět na **Zařízení** se okamžitě obnoví.
+- Mřížka 3×4 zobrazí velké popisky numerického bloku (7 8 9 − / 4 5 6 + / 1 2 3 Enter);
+  odesílají se skutečné PC kódy `VK_NUMPAD0`–`VK_NUMPAD9`, `VK_SUBTRACT`, `VK_ADD`
+  a Numpad Enter (`VK_RETURN` + extended scan code), ne znaky horní řady.
+- `0` je na stisku enkodéru **E2** a na dlouhém stisku klávesy **Num1** (550 ms);
+  v UI je u obou prvků malý odznak `0`.
+- Indikátor **MODE** na virtuálním displeji i na fyzickém ST7789 se přepne na `NUMPAD`;
+  pravý panel je zamčený proti přetažení aplikací a zobrazí informaci o režimu.
+- Firmware v7: příkaz `U:0/1` (indikace `NUMPAD` na displeji), řádek `LONG:<znak>`
+  pro dlouhý stisk (Num1 -> 0), odpověď `NUMPAD:0/1`. Stav se synchronizuje po připojení.
+
 ## Hardware documentation update (2026-12-16)
 
 - Added the **KiCad 10 Stream Deck keyboard project** (`hardware/pcb/kicad/`):

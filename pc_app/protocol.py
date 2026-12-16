@@ -4,6 +4,7 @@ Line based, UTF-8, '\n' terminated, 115200 baud.
 
 ESP32 -> PC
     KEY:<char>              e.g. KEY:1, KEY:#
+    LONG:<char>             long press of a numpad key (deferred in Numpad mode)
     MACRO:<action>          legacy action name (host app ignores it, PS1 uses it)
     ENC1:<pos> / ENC2:<pos> absolute encoder position
     ENC1_SW:1 / ENC2_SW:1   encoder button press
@@ -20,6 +21,8 @@ PC -> ESP32
     V:E1=42;E2=17;M1=0;M2=0  mixer percentages + mute flags (display rings)
     P:<n>                   switch page (1..3)
     N:<n>:<name>            set page name shown on the display
+    U:<0|1>                 Numpad mode off/on (device shows NUMPAD)
+
     H:<text>                show test text for 5 s
     A:RRGGBB                theme accent colour
     F:<key>                 pulse the accent key badge
@@ -83,6 +86,12 @@ def parse_line(line):
         return ("profile", {"index": _to_int(parts[1]) - 1,
                             "name": parts[2] if len(parts) > 2 else ""})
 
+    if line.startswith("LONG:"):
+        ch = line[5:6]
+        if key_to_row_col(ch) is None:
+            return ("empty", {})
+        return ("long", {"char": ch})
+
     if line.startswith("MACRO:"):
         return ("macro", {"action": line[6:]})
     if line.startswith("DISPLAY:"):
@@ -105,6 +114,11 @@ def cmd_page(n):
 
 def cmd_page_name(n, name):
     return "N:%d:%s\n" % (n, name)
+
+
+def cmd_numpad(enabled):
+    """Tell the device to show NUMPAD instead of the profile name."""
+    return "U:%d\n" % (1 if enabled else 0)
 
 
 def cmd_display_text(text):
