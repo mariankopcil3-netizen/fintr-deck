@@ -10,9 +10,9 @@ The firmware runs on an ESP32 (Arduino / PlatformIO). The desktop console is wri
 
 Everything you need is on the [latest release](../../releases/latest) page:
 
-- **`FintrDeck-Setup-1.6.0.exe`** — recommended. Installs for the current user only (no admin prompt), creates Desktop and Start menu shortcuts, adds **Flash firmware (ESP32)** and an uninstaller.
+- **`FintrDeck-Setup-1.5.0.exe`** — recommended. Installs for the current user only (no admin prompt), creates Desktop and Start menu shortcuts, adds **Flash firmware (ESP32)** and an uninstaller.
 - **`FintrDeck.zip`** — portable copy. Extract it anywhere and run `FintrDeck.exe`.
-- **`fintr-deck-firmware-v7-20261216.bin`** — full firmware image. The flasher in the bundle already contains it.
+- **`fintr-deck-firmware-v6-20261215.bin`** — full firmware image. The flasher in the bundle already contains it.
 
 First run:
 
@@ -38,7 +38,7 @@ First run:
 - 2.25" ST7789 IPS panel, 284×76 px, driven over SPI
 - Live CPU, GPU and RAM usage at 1 Hz (NVIDIA through NVML, AMD and iGPU through Windows PDH; no admin rights needed)
 - Each telemetry indicator (CPU / GPU / RAM) can be turned off in **Settings → Display indicators**. Hidden indicators are removed from the device display and from the app preview
-- Firmware v7 draws only the values that change, so the display does not flicker; the MODE field switches to `NUMPAD` while Numpad mode is active
+- Firmware v6 draws only the values that change, so the display does not flicker; firmware v7 switches the MODE field to `NUMPAD` while Numpad mode is active
 - Three dynamic wallpapers that follow the accent colour, seven pixel-art presets and custom images (284×76 RGB565)
 
 **Encoders**
